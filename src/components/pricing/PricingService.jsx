@@ -167,7 +167,7 @@ export default function PricingService({ service }) {
           </section>
         )}
 
-        {/* closing call: the site-wide enquiry form, this service pre-selected */}
+        {/* closing call: to the home page enquiry form, this service pre-selected */}
         <section className="pricing-block" aria-labelledby="pricing-enquire">
           <h2 className="pricing-block-title no-select" id="pricing-enquire">
             Discuss this service

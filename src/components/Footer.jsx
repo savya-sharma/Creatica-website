@@ -111,7 +111,7 @@ export default function Footer() {
             Meaningful
           </h2>
 
-          {/* opens the short service enquiry form (the full brief lives
+          {/* to the home page Service Enquiry section (the full brief lives
               on /contact, linked from the menu) */}
           <EnquiryButton className="site-footer-button btn-glass no-select">
             Start a Project

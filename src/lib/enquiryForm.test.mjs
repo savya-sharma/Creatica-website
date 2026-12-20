@@ -1,4 +1,4 @@
-// Service enquiry validation (enquiryForm.js) - shared by the drawer and
+// Service enquiry validation (enquiryForm.js) - shared by the form and
 // POST /api/enquiry, so these rules are what the server enforces.
 // Run: npm test   (Node's built-in test runner - no extra dependencies)
 import { test } from "node:test";

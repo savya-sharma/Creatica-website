@@ -1745,7 +1745,8 @@ section {
 
 .home-fluid-zone > .hero,
 .home-fluid-zone > .manifesto,
-.home-fluid-zone > .services {
+.home-fluid-zone > .services,
+.home-fluid-zone > .enquiry-section {
   background: transparent;
 }
 /* END TRIAL */
@@ -1820,7 +1821,9 @@ section {
    Manifesto statement and pills already sit at z-index 2) */
 .services > .services-aside,
 .services > .services-intro,
-.services > .services-index {
+.services > .services-index,
+.enquiry-section > .enquiry-aside,
+.enquiry-section > .enquiry-main {
   position: relative;
   z-index: 1;
 }

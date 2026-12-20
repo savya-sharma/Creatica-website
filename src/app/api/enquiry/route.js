@@ -5,7 +5,7 @@ import {
 } from "@/lib/enquiryForm";
 import { escapeHtml, getMailConfig, sendMail } from "@/lib/mail";
 
-// Service enquiry drawer -> POST /api/enquiry -> Resend -> CONTACT_TO_EMAIL
+// Service Enquiry section (home page) -> POST /api/enquiry -> Resend -> CONTACT_TO_EMAIL
 //
 // The same delivery as the contact form (app/api/contact/route.js): the
 // same Resend account, sender and company inbox, from the same server-only
@@ -106,9 +106,6 @@ function buildEmail({ service, name, email, phone, message }, submittedAt) {
   return { text, html };
 }
 
-// collapsed so a value can't carry line breaks into the subject
-const oneLine = (value) => value.replace(/\s+/g, " ");
-
 export async function POST(request) {
   let body;
   try {
@@ -118,14 +115,14 @@ export async function POST(request) {
   }
   const raw = body && typeof body === "object" ? body : {};
 
-  // spam trap: a field people never see (hidden in the drawer) - a bot
+  // spam trap: a field people never see (hidden in the form) - a bot
   // that fills it is told "sent" and nothing is mailed
   if (typeof raw.website === "string" && raw.website.trim()) {
     console.warn(`[${LOG_TAG}] honeypot filled - dropped`);
     return Response.json({ success: true });
   }
 
-  // same rules as the drawer (lib/enquiryForm.js) - the client check is for
+  // same rules as the form (lib/enquiryForm.js) - the client check is for
   // the visitor's benefit, this is the one that can be trusted
   const payload = toEnquiryPayload(raw);
   const errors = validateEnquiry(payload);
@@ -149,9 +146,7 @@ export async function POST(request) {
   const { id, error } = await sendMail(config, {
     // replying in the inbox goes straight to the person who wrote in
     replyTo: payload.email,
-    // service and name in the subject, so separate enquiries don't thread
-    // together in the inbox
-    subject: `New Service Enquiry — Creatica Crown · ${oneLine(payload.service)} · ${oneLine(payload.name)}`,
+    subject: "New Service Enquiry — Creatica Crown",
     text,
     html,
   });

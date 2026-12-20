@@ -244,7 +244,8 @@
 }
 
 .contact-form-status--error {
-  color: #b3413f;
+  /* the same deep purple as the enquiry form's errors (enquiry.css) */
+  color: #6a3d9a;
 }
 
 .contact-alt-heading {

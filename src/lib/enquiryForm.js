@@ -1,7 +1,7 @@
-// Single source of truth for the service enquiry form (the site-wide drawer,
-// components/enquiry/EnquiryDrawer.jsx): the services it offers, the payload
+// Single source of truth for the service enquiry form (the home page Service Enquiry
+// section, components/enquiry/ServiceEnquiry.jsx): the services it offers, the payload
 // sent to POST /api/enquiry, and how a submission is validated. Imported by
-// both the drawer and the API route (app/api/enquiry/route.js), so client
+// both the form and the API route (app/api/enquiry/route.js), so client
 // and server always agree - the same pattern as lib/contactForm.js.
 
 // The services the site offers: the home page's services section
