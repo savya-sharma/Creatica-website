@@ -8,6 +8,7 @@ import IntroLoader from "@/components/IntroLoader";
 import Footer from "@/components/Footer";
 import SiteFluid from "@/components/SiteFluid";
 import PageTransition from "@/components/PageTransition";
+import EnquiryDrawer from "@/components/enquiry/EnquiryDrawer";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -83,6 +84,9 @@ export default function RootLayout({ children }) {
         {/* organic blob transition between in-site pages */}
         <PageTransition />
         <Navbar />
+        {/* the service enquiry form, opened by every enquiry CTA on the
+            site (lib/enquiry.js) - one instance, so input survives closing */}
+        <EnquiryDrawer />
         {/* page + footer share one copy of the hero's mouse fluid, so ink
             flows from the page into the footer with no edge between them
             (SiteFluid.jsx decides where it shows) */}

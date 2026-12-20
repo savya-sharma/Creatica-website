@@ -30,6 +30,8 @@ function ServiceRow({ service, index }) {
             className="pricing-button btn-glass pricing-dir-cta no-select"
             href={`/pricing/${service.slug}`}
             aria-label={`${service.cta ?? "Explore Pricing"}: ${service.name}`}
+            // straight to the service's page, without the page transition
+            data-no-transition
           >
             <RollingText>{service.cta ?? "Explore Pricing"}</RollingText>
             <span className="pricing-button-arrow" aria-hidden="true">&rarr;</span>

@@ -42,6 +42,23 @@ export function dateIn(timeZone, now = new Date()) {
 }
 
 /**
+ * Milliseconds from `now` to the next midnight in a time zone - the only
+ * moment a festival can start or end (windows are whole dates). From the
+ * zone's own clock, never the device's time zone. (In a zone with daylight
+ * saving a day can be an hour short or long; the caller re-checks the date
+ * when this elapses and schedules again from there, so that only ever means
+ * one extra check. India has no daylight saving.)
+ */
+export function msUntilNextDay(timeZone, now = new Date()) {
+  const parts = {};
+  new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })
+    .formatToParts(now)
+    .forEach((p) => (parts[p.type] = Number(p.value)));
+  const elapsed = ((parts.hour * 60 + parts.minute) * 60 + parts.second) * 1000 + now.getUTCMilliseconds();
+  return 86400000 - elapsed;
+}
+
+/**
  * The active festival's id, or null.
  *   preview "none"         -> null (festivals forced off)
  *   preview "<valid id>"   -> that festival, whatever the date

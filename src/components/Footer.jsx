@@ -10,6 +10,7 @@ import { SplitText } from "gsap/SplitText";
 import FooterInfoGrid from "./FooterInfoGrid";
 import CornerDownRightIcon from "./icons/CornerDownRightIcon";
 import { FooterFluid } from "@/components/SiteFluid";
+import EnquiryButton from "@/components/enquiry/EnquiryButton";
 import FestivalSlot from "@/festivals/FestivalSlot";
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
@@ -110,9 +111,11 @@ export default function Footer() {
             Meaningful
           </h2>
 
-          <Link className="site-footer-button btn-glass no-select" href="/contact">
-            <RollingText>Start Project</RollingText> <span>&rarr;</span>
-          </Link>
+          {/* opens the short service enquiry form (the full brief lives
+              on /contact, linked from the menu) */}
+          <EnquiryButton className="site-footer-button btn-glass no-select">
+            Start a Project
+          </EnquiryButton>
         </div>
 
         <div className="site-footer-info">

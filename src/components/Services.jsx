@@ -6,6 +6,7 @@ import { InertiaPlugin } from "gsap/InertiaPlugin";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 import { onLenisReady } from "@/lib/lenis";
+import EnquiryButton from "./enquiry/EnquiryButton";
 
 gsap.registerPlugin(InertiaPlugin, ScrollTrigger, SplitText);
 
@@ -43,21 +44,6 @@ const SERVICES = [
       "Testing, Optimization & Deployment",
     ],
     delivery: "3–4 Weeks",
-  },
-  {
-    title: "3D Modelling",
-    tier: "primary",
-    statement:
-      "Immersive 3D visuals that bring products and ambitious concepts to life.",
-    capabilities: [
-      "Concept & Creative Direction",
-      "3D Product Modelling",
-      "Texturing, Materials & Lighting",
-      "Photorealistic Rendering",
-      "3D Animation & Product Showcases",
-      "Motion Graphics",
-    ],
-    delivery: "10–15 Days",
   },
   {
     title: "Video Creation",
@@ -466,6 +452,15 @@ export default function Services() {
                   <dt className="service-label no-select">Delivery</dt>
                   <dd>{service.delivery}</dd>
                 </dl>
+
+                <EnquiryButton
+                  className="service-enquire no-select"
+                  service={service.title}
+                  aria-label={`Discuss this service: ${service.title}`}
+                  data-fade
+                >
+                  Discuss this service
+                </EnquiryButton>
               </div>
             </article>
           );

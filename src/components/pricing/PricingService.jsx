@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import RollingText from "@/components/RollingText";
 import { PricingIntro, Tags } from "./PricingParts";
 import PricingReveal from "./PricingReveal";
+import EnquiryButton from "@/components/enquiry/EnquiryButton";
 
 // /pricing/<slug>: one service's packages, add-ons, process and terms.
 // Every section is optional except the intro, so a custom-quote
@@ -166,6 +167,25 @@ export default function PricingService({ service }) {
           </section>
         )}
 
+        {/* closing call: the site-wide enquiry form, this service pre-selected */}
+        <section className="pricing-block" aria-labelledby="pricing-enquire">
+          <h2 className="pricing-block-title no-select" id="pricing-enquire">
+            Discuss this service
+          </h2>
+          <div className="pricing-block-body pricing-enquire">
+            <p className="pricing-intro-text pricing-enquire-text">
+              Not sure which package fits? Tell us about your brand and we&apos;ll suggest the right
+              plan.
+            </p>
+            <EnquiryButton
+              className="pricing-button btn-glass no-select"
+              service={service.name}
+              aria-label={`Enquire now: ${service.name}`}
+            >
+              Enquire Now
+            </EnquiryButton>
+          </div>
+        </section>
       </div>
     </div>
   );

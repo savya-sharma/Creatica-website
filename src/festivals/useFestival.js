@@ -2,14 +2,23 @@
 
 import { useSyncExternalStore } from "react";
 import { FESTIVALS, FESTIVAL_SETTINGS } from "./registry";
-import { dateIn, selectFestival, validFestivals } from "./select";
+import { dateIn, msUntilNextDay, selectFestival, validFestivals } from "./select";
 
 // The active festival for this browser tab, as a tiny store: resolved from
-// the registry's dates (India time) and, in development, the preview; kept
-// current while the page is open (re-checked when the tab comes back into
-// view, so a window opening or closing overnight takes effect) and when the
-// preview changes. Subscribers - the decoration slots, the cursor ink, the
-// page transition - mount, restore or clean up live.
+// the registry's dates (India time, whatever the device's time zone) and, in
+// development, the preview. Subscribers - the decoration slots, the cursor
+// ink, the page transition - mount, restore or clean up live when it changes.
+//
+// Kept current while the page is open, never trusting a stale answer:
+//   - a timer for the next India-time midnight (the only moment a festival
+//     can start or end), so a page left open switches on its own
+//   - a re-check whenever the page comes back: visible again, shown again
+//     (including from the back/forward cache - iOS Safari's usual way back),
+//     focused, or resumed after the browser froze it
+// Every check reads the real clock and aims the timer afresh from it, so a
+// timer that was throttled, frozen or slept through (a locked iPhone, a
+// backgrounded tab) is corrected the moment the page is back. One timer at
+// most; it and the listeners run only while something is subscribed.
 //
 // Preview: ?festival=<id> | none | auto, remembered for the session -
 // development builds only unless FESTIVAL_SETTINGS.previewInProduction. A
@@ -70,6 +79,42 @@ function refresh() {
   listeners.forEach((listener) => listener());
 }
 
+// -- keeping it current ------------------------------------------------------
+
+let timer = 0;
+let watching = false;
+
+// re-check now, and aim the timer at the next India-time midnight from the
+// real clock (a second past it, so the new date has surely begun)
+function check() {
+  refresh();
+  clearTimeout(timer);
+  timer = setTimeout(check, msUntilNextDay(FESTIVAL_SETTINGS.timeZone) + 1000);
+}
+
+const onVisible = () => document.visibilityState === "visible" && check();
+
+function watch() {
+  if (watching) return;
+  watching = true;
+  document.addEventListener("visibilitychange", onVisible);
+  window.addEventListener("pageshow", check); // also a back/forward-cache restore
+  window.addEventListener("focus", check);
+  document.addEventListener("resume", check); // Chromium: unfrozen after a freeze
+  check();
+}
+
+function unwatch() {
+  if (!watching) return;
+  watching = false;
+  document.removeEventListener("visibilitychange", onVisible);
+  window.removeEventListener("pageshow", check);
+  window.removeEventListener("focus", check);
+  document.removeEventListener("resume", check);
+  clearTimeout(timer);
+  timer = 0;
+}
+
 function init() {
   if (state) return;
   absorbUrl();
@@ -83,14 +128,15 @@ function init() {
       preview: setFestivalPreview,
     };
   }
-  // the date may have crossed a festival's start or end while away
-  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && refresh());
 }
 
 /** { festival, guides } now (client), resolving on first use. */
 export function getFestivalState() {
   if (typeof window === "undefined") return SERVER_STATE;
   init();
+  // nothing subscribed (so nothing keeping it current): check now - the same
+  // object comes back unless the answer changed
+  if (!watching) refresh();
   return state;
 }
 
@@ -99,10 +145,19 @@ export function getFestival() {
   return getFestivalState().festival;
 }
 
-/** Calls `listener` whenever the active festival (or guides) change. */
+/**
+ * Calls `listener` whenever the active festival (or guides) change. The
+ * first subscriber starts the timer and the lifecycle checks; the last one
+ * to leave stops them.
+ */
 export function onFestivalChange(listener) {
+  init();
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  watch();
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size) unwatch();
+  };
 }
 
 /**

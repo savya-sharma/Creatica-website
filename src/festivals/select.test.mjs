@@ -2,7 +2,7 @@
 // Run: npm test   (Node's built-in test runner - no extra dependencies)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dateIn, isValidDate, mergeTheme, selectFestival, validFestivals } from "./select.js";
+import { dateIn, isValidDate, mergeTheme, msUntilNextDay, selectFestival, validFestivals } from "./select.js";
 import { FESTIVALS } from "./registry.js";
 
 const DIWALI = { id: "diwali", start: "2026-11-06", end: "2026-11-11", theme: { transition: { color: "#072f33" } } };
@@ -90,4 +90,16 @@ test("the real registry: valid, and Diwali only within its window", () => {
   assert.equal(selectFestival({ festivals: FESTIVALS, date: diwali.start }), "diwali");
   assert.equal(selectFestival({ festivals: FESTIVALS, date: diwali.end }), "diwali");
   assert.equal(selectFestival({ festivals: FESTIVALS, date: "2026-10-28" }), null);
+});
+
+test("the next India-time midnight, whatever the device's time zone", () => {
+  const ms = (iso) => msUntilNextDay("Asia/Kolkata", new Date(iso));
+  assert.equal(ms("2026-11-05T18:29:00Z"), 60_000); // 23:59 IST - a minute to Diwali
+  assert.equal(ms("2026-11-05T18:29:59.250Z"), 750); // with milliseconds
+  assert.equal(ms("2026-11-05T18:30:00Z"), 86_400_000); // exactly midnight: the next one is a day away
+  assert.equal(ms("2026-11-06T06:30:00Z"), 43_200_000); // noon IST
+  // the same instant gives the same answer, however the device's clock is zoned
+  const instant = new Date("2026-11-11T18:00:00Z"); // 23:30 IST on Diwali's last day
+  assert.equal(msUntilNextDay("Asia/Kolkata", instant), 30 * 60_000);
+  assert.equal(dateIn("Asia/Kolkata", new Date(instant.getTime() + msUntilNextDay("Asia/Kolkata", instant))), "2026-11-12");
 });

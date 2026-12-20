@@ -45,11 +45,20 @@ function getCrownBrushEase() {
 }
 
 const MENU_LINKS = [
+  { href: "/", label: "Home" },
   { href: "/about", label: "About" },
   { href: "/work", label: "Work" },
   { href: "/pricing", label: "Pricing" },
   { href: "/contact", label: "Contact" },
 ];
+
+// the link for the page being shown: "/" only on the home page itself,
+// the others on their own route and anything under it
+function isCurrentLink(href, pathname) {
+  if (!pathname) return false;
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(href + "/");
+}
 
 export default function Navbar() {
   const pathname = usePathname();
@@ -389,20 +398,25 @@ export default function Navbar() {
           >
             <div className="nav-menu-inner">
               <ul className="nav-menu-list">
-                {MENU_LINKS.map((link) => (
-                  <li key={link.href} className="nav-menu-item">
-                    <Link
-                      href={link.href}
-                      className="nav-menu-link"
-                      onClick={closeMenu}
-                      {...scrambleHoverProps}
-                    >
-                      <span className="nav-menu-reveal">
-                        <span className="scramble-target">{link.label}</span>
-                      </span>
-                    </Link>
-                  </li>
-                ))}
+                {MENU_LINKS.map((link) => {
+                  const current = isCurrentLink(link.href, pathname);
+                  return (
+                    <li key={link.href} className="nav-menu-item">
+                      <Link
+                        href={link.href}
+                        className={current ? "nav-menu-link is-current" : "nav-menu-link"}
+                        aria-current={current ? "page" : undefined}
+                        onClick={closeMenu}
+                        {...scrambleHoverProps}
+                      >
+                        <span className="nav-menu-reveal">
+                          <span className="nav-menu-current-dot" aria-hidden="true" />
+                          <span className="scramble-target">{link.label}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
               <div className="nav-menu-circles">
                 {SOCIAL_LINKS.map(({ href, label, Icon }) => (

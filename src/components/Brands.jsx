@@ -18,124 +18,143 @@ export default function Brands() {
     const layerB = layerBRef.current;
     const rows = list.querySelectorAll(".work-item");
 
-    const EASE = "cubic-bezier(0.16, 1, 0.3, 1)";
     const supportsHover = window.matchMedia(
       "(hover: hover) and (pointer: fine)"
     ).matches;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    const moveX = gsap.quickTo(overlay, "left", { duration: 0.35, ease: "power3" });
-    const moveY = gsap.quickTo(overlay, "top", { duration: 0.35, ease: "power3" });
+    // window shapes for the clip-path reveals
+    const CLIP_FULL = "inset(0% 0% 0% 0% round 6px)";
+    const CLIP_CENTER = "inset(50% 50% 50% 50% round 6px)";
+    const CLIP_FROM_BELOW = "inset(100% 0% 0% 0% round 6px)";
+    const CLIP_FROM_ABOVE = "inset(0% 0% 100% 0% round 6px)";
+
+    // the card follows the cursor on transforms (compositor only, no layout),
+    // centred on it, and leans into its horizontal speed
+    gsap.set(overlay, { xPercent: -50, yPercent: -50, clipPath: CLIP_CENTER });
+    gsap.set([layerA, layerB], { opacity: 1, scale: 1, clipPath: CLIP_FULL, zIndex: 0 });
+    const moveX = gsap.quickTo(overlay, "x", { duration: 0.6, ease: "power3" });
+    const moveY = gsap.quickTo(overlay, "y", { duration: 0.6, ease: "power3" });
+    const tilt = gsap.quickTo(overlay, "rotation", { duration: 0.5, ease: "power3" });
+
+    let lastX = null;
+    let visible = false;
+    function onTick() {
+      if (!visible) return;
+      const x = gsap.getProperty(overlay, "x");
+      if (lastX !== null) {
+        const velocity = x - lastX; // px per frame of the trailing card
+        tilt(reduced ? 0 : gsap.utils.clamp(-10, 10, velocity * 0.35));
+      }
+      lastX = x;
+    }
+    gsap.ticker.add(onTick);
 
     let activeLayer = null;
     let activeSrc = null;
+    let activeIndex = -1;
 
-    const LERP_FACTOR = 0.08;
-    const cancelLerp = new Map();
-
-    // continuously interpolates a layer's scale toward `target`, re-reading the
-    // current value every animation frame instead of following a fixed-duration
-    // curve -- each step covers a fraction of the *remaining* distance, so the
-    // motion naturally eases without any easing function, and reads noticeably
-    // smoother/more liquid than a tweened curve for this kind of reveal
-    function lerpScale(layer, target, onSettled) {
-      cancelLerp.get(layer)?.();
-
-      let rafId;
-      function step() {
-        const current = gsap.getProperty(layer, "scale");
-        const next = current + (target - current) * LERP_FACTOR;
-
-        if (Math.abs(target - next) < 0.001) {
-          gsap.set(layer, { scale: target });
-          cancelLerp.delete(layer);
-          onSettled?.();
-          return;
-        }
-
-        gsap.set(layer, { scale: next });
-        rafId = requestAnimationFrame(step);
-      }
-
-      rafId = requestAnimationFrame(step);
-      cancelLerp.set(layer, () => cancelAnimationFrame(rafId));
-    }
-
-    // a slow, near-imperceptible zoom that kicks in once an image has fully
-    // revealed -- keeps the frame feeling alive while the row stays hovered.
-    // killed automatically next time gsap.killTweensOf(layer) runs, since it
-    // targets the same DOM node.
-    function startIdleDrift(layer) {
-      gsap.to(layer, {
-        scale: 1.045,
-        duration: 5,
-        ease: "sine.inOut",
-        yoyo: true,
-        repeat: -1,
-      });
-    }
-
-    // reveals the overlay's image as a growing window over whatever is already
-    // there: the previous image is pinned fully visible and static underneath
-    // -- it never fades or shrinks -- while the new one scales up from the
-    // center, on top, gradually covering it. Reuses the same two <img> nodes
-    // so nothing is destroyed/recreated and there's no flicker.
-    function showImage(src) {
+    // the new image wipes in over the old one from the side the cursor is
+    // travelling towards (down the list -> up from below, and the reverse),
+    // settling from a slight zoom; the old image sinks back and dims under
+    // it. Reuses the same two <img> nodes, so nothing is recreated.
+    function showImage(src, index) {
       if (src === activeSrc) return;
 
       const incoming = activeLayer === layerA ? layerB : layerA;
       const outgoing = activeLayer;
+      const goingDown = activeIndex === -1 || index > activeIndex;
 
-      gsap.killTweensOf([layerA, layerB]);
-      cancelLerp.get(layerA)?.();
-      cancelLerp.get(layerB)?.();
-
-      if (outgoing) {
-        // stays exactly as-is underneath -- no fade, no scale, just sits there
-        // until the incoming image has grown enough to cover it
-        gsap.set(outgoing, { opacity: 1, scale: 1, zIndex: 1 });
-      }
-
+      gsap.killTweensOf(incoming);
       incoming.src = src;
-      gsap.set(incoming, { opacity: 0, scale: 0, transformOrigin: "50% 50%", zIndex: 2 });
 
-      // a quick opacity ramp only softens the edge of the growing window --
-      // it's not a crossfade, the reveal itself is carried entirely by scale
-      gsap.to(incoming, { opacity: 1, duration: 0.2, ease: "power2.out" });
-      lerpScale(incoming, 1, () => startIdleDrift(incoming));
+      if (!outgoing || reduced) {
+        // first image of a hover: the card's own opening carries it
+        gsap.set(incoming, { zIndex: 2, clipPath: CLIP_FULL, scale: reduced ? 1 : 1.25, filter: "brightness(1)" });
+        if (!reduced) gsap.to(incoming, { scale: 1, duration: 1.1, ease: "expo.out" });
+        if (outgoing) gsap.set(outgoing, { zIndex: 1 });
+      } else {
+        gsap.killTweensOf(outgoing);
+        gsap.set(outgoing, { zIndex: 1 });
+        gsap.to(outgoing, { scale: 1.08, filter: "brightness(0.55)", duration: 0.9, ease: "power3.out" });
+
+        gsap.set(incoming, {
+          zIndex: 2,
+          clipPath: goingDown ? CLIP_FROM_BELOW : CLIP_FROM_ABOVE,
+          scale: 1.3,
+          yPercent: goingDown ? 12 : -12,
+          filter: "brightness(1)",
+        });
+        gsap.to(incoming, { clipPath: CLIP_FULL, duration: 0.75, ease: "expo.out" });
+        gsap.to(incoming, { scale: 1, yPercent: 0, duration: 1.1, ease: "expo.out" });
+      }
 
       activeLayer = incoming;
       activeSrc = src;
+      activeIndex = index;
     }
 
-    function show(row, x, image) {
+    function show(row, x, image, index) {
+      cancelHide();
       const rect = row.getBoundingClientRect();
-      moveY(rect.top + rect.height / 2);
-      moveX(x);
-      gsap.killTweensOf(overlay, "opacity");
-      gsap.to(overlay, { opacity: 1, duration: 0.35, ease: "power2.out" });
-      showImage(image);
+      const y = rect.top + rect.height / 2;
+
+      if (!visible) {
+        // opening: jump to the cursor (no slide in from the last spot), then
+        // grow the window out from its centre
+        visible = true;
+        lastX = null;
+        gsap.killTweensOf(overlay, "clipPath,scale,opacity");
+        gsap.set(overlay, { x, y, rotation: 0 });
+        moveX(x);
+        moveY(y);
+        gsap.set(overlay, { opacity: 1 });
+        gsap.fromTo(
+          overlay,
+          { scale: reduced ? 1 : 0.85 },
+          { scale: 1, duration: 0.8, ease: "expo.out" }
+        );
+        gsap.to(overlay, { clipPath: CLIP_FULL, duration: reduced ? 0.2 : 0.7, ease: "expo.out" });
+      } else {
+        moveY(y);
+        moveX(x);
+      }
+      showImage(image, index);
+    }
+
+    // leaving a row only closes the card if no other row is entered right
+    // after - moving between brands keeps it open and wipes to the next image
+    let hideTimer = 0;
+    function cancelHide() {
+      clearTimeout(hideTimer);
+      hideTimer = 0;
+    }
+    function scheduleHide() {
+      cancelHide();
+      hideTimer = setTimeout(hide, 80);
     }
 
     function hide() {
-      gsap.killTweensOf(overlay, "opacity");
-      gsap.killTweensOf([layerA, layerB]);
-      cancelLerp.get(layerA)?.();
-      cancelLerp.get(layerB)?.();
-
-      // both layers can be visible at once mid-transition (the old image still
-      // sits fully opaque underneath the growing one), so shrink whichever are
-      // on screen together -- otherwise the topmost one shrinking away would
-      // re-expose the other one still sitting there at full size
-      gsap.to([layerA, layerB], {
-        scale: 0,
+      cancelHide();
+      if (!visible) return;
+      visible = false;
+      tilt(0);
+      gsap.killTweensOf(overlay, "clipPath,scale,opacity");
+      // the window closes back to its centre, taking both layers with it
+      gsap.to(overlay, {
+        clipPath: CLIP_CENTER,
+        scale: reduced ? 1 : 0.9,
         duration: 0.5,
-        ease: EASE,
+        ease: "power3.inOut",
         onComplete: () => {
           gsap.set(overlay, { opacity: 0 });
+          gsap.killTweensOf([layerA, layerB]);
+          gsap.set([layerA, layerB], { zIndex: 0, scale: 1, yPercent: 0, filter: "brightness(1)" });
           // fully reset so the next hover always re-triggers a fresh reveal,
           // even if it's the same image that was just showing
           activeLayer = null;
           activeSrc = null;
+          activeIndex = -1;
         },
       });
     }
@@ -144,13 +163,14 @@ export default function Brands() {
 
     if (supportsHover) {
       rows.forEach((row) => {
-        const project = projects[Number(row.dataset.index)];
-        const onEnter = (e) => show(row, e.clientX, project.image);
+        const index = Number(row.dataset.index);
+        const project = projects[index];
+        const onEnter = (e) => show(row, e.clientX, project.image, index);
         const onMove = (e) => moveX(e.clientX);
 
         row.addEventListener("mouseenter", onEnter);
         row.addEventListener("mousemove", onMove);
-        row.addEventListener("mouseleave", hide);
+        row.addEventListener("mouseleave", scheduleHide);
 
         bindings.push({ row, onEnter, onMove });
       });
@@ -164,12 +184,12 @@ export default function Brands() {
       bindings.forEach(({ row, onEnter, onMove }) => {
         row.removeEventListener("mouseenter", onEnter);
         row.removeEventListener("mousemove", onMove);
-        row.removeEventListener("mouseleave", hide);
+        row.removeEventListener("mouseleave", scheduleHide);
       });
       list.removeEventListener("mouseleave", hide);
+      cancelHide();
+      gsap.ticker.remove(onTick);
       gsap.killTweensOf([layerA, layerB, overlay]);
-      cancelLerp.get(layerA)?.();
-      cancelLerp.get(layerB)?.();
     };
   }, []);
 
