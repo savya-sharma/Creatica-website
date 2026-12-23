@@ -1,0 +1,244 @@
+/* -- the open chat layer's content (components/chatbot/ChatPanel.jsx) ------
+   Over the dark environment layer (9500), with the close button (9501,
+   rendered after it) on top. Fixed to the viewport, so nothing behind it
+   moves or scrolls. It appears and leaves with the layer itself: its
+   contents are revealed with the layer's disc (.chatbot-reveal, ChatbotOrb.jsx). */
+.chat-panel {
+  /* the sphere's colours: the reference's aqua, leaning to the site's
+     teal and sage */
+  --chat-ink: #e6f1ed;
+  --chat-ink-soft: rgba(230, 241, 237, 0.62);
+  --chat-cyan: #8fe6d3;
+  --chat-teal: #66c6b4;
+  --chat-deep: #072f33;
+  --chat-line: rgba(153, 200, 186, 0.22);
+
+  /* layout: the main sphere's box (the sphere is 1/1.12 of it -
+     FLUID_SPHERE_CONFIG.VIEW_HALF) and its gap to the right edge */
+  --chat-main: min(84vh, 50vw);
+  --chat-main-right: clamp(0rem, 5vw, 6rem);
+  --chat-left: clamp(1.25rem, 4.5vw, 4rem);
+
+  position: fixed;
+  inset: 0;
+  z-index: 9501;
+  pointer-events: none;
+}
+
+/* -- the spheres -------------------------------------------------------------- */
+.chat-panel__sphere {
+  position: absolute;
+}
+
+.chat-panel__sphere-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* right side, vertically centred */
+.chat-panel__sphere--main {
+  top: calc(50% - var(--chat-main) / 2);
+  right: var(--chat-main-right);
+  width: var(--chat-main);
+  height: var(--chat-main);
+}
+
+
+/* -- left column: intro above the input, bottom left ----------------------- */
+.chat-panel__left {
+  position: absolute;
+  left: var(--chat-left);
+  bottom: calc(clamp(1.5rem, 6vh, 4rem) + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1.25rem, 3vh, 2rem);
+  width: min(34rem, 42vw);
+}
+
+.chat-panel__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 0.85rem;
+  font-family: "IBM", monospace;
+  font-size: 0.78rem;
+  font-weight: 300;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--chat-teal);
+}
+
+/* a small lit dot, the sphere's crease colour */
+.chat-panel__eyebrow::before {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--chat-cyan);
+  box-shadow: 0 0 10px rgba(143, 230, 211, 0.55);
+}
+
+.chat-panel__title {
+  margin: 0;
+  max-width: 14ch;
+  font-family: "AppleRegular", Arial, Helvetica, sans-serif;
+  font-size: clamp(2rem, 1.2rem + 2.4vw, 3.4rem);
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  color: var(--chat-ink);
+}
+
+/* the site's Garamond italic accent */
+.chat-panel__title em {
+  font-family: "Apply", serif;
+  font-style: italic;
+  color: var(--chat-cyan);
+}
+
+/* -- the "Ask anything..." bar: translucent glass on the environment -------
+   No backdrop-filter: behind it is only a smooth gradient, where a blur is
+   invisible, and its first use stalled the opening. */
+.chat-panel__ask {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 3.75rem;
+  padding: 0 0.45rem;
+  border: 1px solid var(--chat-line);
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025)),
+    rgba(7, 47, 51, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 18px 50px -20px rgba(0, 0, 0, 0.6);
+  pointer-events: auto;
+  transition:
+    border-color 0.35s ease,
+    box-shadow 0.35s ease,
+    background-color 0.35s ease;
+}
+
+.chat-panel__ask:focus-within {
+  border-color: rgba(143, 230, 211, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 0 0 4px rgba(143, 230, 211, 0.07),
+    0 18px 60px -18px rgba(102, 198, 180, 0.28);
+}
+
+.chat-panel__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 0.35rem;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--chat-ink);
+  caret-color: var(--chat-cyan);
+  font-family: "PP Neue", var(--font-geist-sans), sans-serif;
+  font-size: 1.02rem;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+
+.chat-panel__input::placeholder {
+  color: var(--chat-ink-soft);
+  opacity: 0.75;
+}
+
+.chat-panel__tool,
+.chat-panel__send {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease,
+    opacity 0.3s ease,
+    box-shadow 0.3s ease,
+    scale 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.chat-panel__tool {
+  background: transparent;
+  color: var(--chat-ink-soft);
+}
+
+.chat-panel__send {
+  background: linear-gradient(140deg, var(--chat-cyan), var(--chat-teal));
+  color: var(--chat-deep);
+  box-shadow: 0 0 18px -4px rgba(143, 230, 211, 0.45);
+}
+
+.chat-panel__send:disabled {
+  cursor: default;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--chat-ink-soft);
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  .chat-panel__tool:hover {
+    background: rgba(143, 230, 211, 0.08);
+    color: var(--chat-cyan);
+  }
+
+  .chat-panel__send:not(:disabled):hover {
+    scale: 1.06;
+    box-shadow: 0 0 24px -2px rgba(143, 230, 211, 0.55);
+  }
+}
+
+.chat-panel__tool:focus-visible,
+.chat-panel__send:focus-visible {
+  outline: 2px solid var(--chat-cyan);
+  outline-offset: 2px;
+}
+
+/* -- phones and narrow tablets: spheres above, intro and bar below --------- */
+@media (max-width: 768px) {
+  .chat-panel {
+    --chat-main: min(86vw, 50vh);
+    --chat-left: 1rem;
+  }
+
+  .chat-panel__sphere--main {
+    top: calc(3.5rem + env(safe-area-inset-top, 0px));
+    right: auto;
+    left: calc(50% - var(--chat-main) / 2);
+  }
+
+
+  .chat-panel__left {
+    right: var(--chat-left);
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+    width: auto;
+  }
+
+  .chat-panel__title {
+    font-size: clamp(1.7rem, 7vw, 2.3rem);
+  }
+
+  .chat-panel__ask {
+    height: 3.5rem;
+  }
+
+  .chat-panel__tool,
+  .chat-panel__send {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+}

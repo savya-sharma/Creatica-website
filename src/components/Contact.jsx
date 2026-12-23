@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { pacedReveal } from "@/lib/revealPacing";
 import { SplitText } from "gsap/SplitText";
 import FooterInfoGrid from "./FooterInfoGrid";
 import RollingText from "./RollingText";
@@ -211,14 +212,13 @@ export default function Contact() {
             duration: 1,
             ease: "power3.out",
             stagger: 0.05,
-            scrollTrigger: {
+            scrollTrigger: pacedReveal({
               trigger,
               start: "top 75%",
-              once: true,
               onEnter: () => {
                 hasPlayed = true;
               },
-            },
+            }),
           });
         },
       });
@@ -364,15 +364,15 @@ export default function Contact() {
             />
 
             <button
-              className="site-footer-button contact-submit btn-glass no-select"
+              className="contact-submit btn-glass no-select"
               type="submit"
               disabled={status === STATUS.SUBMITTING}
               aria-busy={status === STATUS.SUBMITTING || undefined}
             >
               <RollingText>
                 {status === STATUS.SUBMITTING ? "Sending..." : "Send it"}
-              </RollingText>{" "}
-              <span>&rarr;</span>
+              </RollingText>
+              <CornerDownRightIcon className="btn-arrow" />
             </button>
 
             {/* always mounted so assistive tech is already watching it when

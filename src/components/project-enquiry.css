@@ -1,0 +1,309 @@
+/* -- the project enquiry (ProjectEnquiry.jsx) -- */
+.enquiry {
+  --enquiry-pad: clamp(1.25rem, 3.4vw, 4rem);
+  --enquiry-line: rgba(7, 47, 51, 0.3);
+  --enquiry-error: #9c2f2d;
+  height: auto;
+  overflow: visible;
+  will-change: auto;
+  padding: clamp(5rem, 14svh, 9rem) var(--enquiry-pad) clamp(6rem, 16svh, 10rem);
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.enquiry p {
+  margin: 0;
+  color: inherit;
+  letter-spacing: 0;
+}
+
+.enquiry em {
+  font-family: "Apply", serif;
+  font-style: italic;
+  color: var(--color-section-bg);
+}
+
+.enquiry-form {
+  position: relative;
+  z-index: 1; /* above the mouse fluid: it must not wash over the words */
+  display: grid;
+  grid-template-columns: 40% 60%;
+}
+
+.enquiry-side--services {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(2.5rem, 8svh, 5rem);
+  padding-right: clamp(2rem, 4vw, 5rem);
+}
+
+.enquiry-title {
+  margin: 0;
+  font-weight: 400;
+  font-size: clamp(3rem, 5.6vw, 6.5rem);
+  line-height: 0.95;
+  letter-spacing: -0.025em;
+}
+
+.enquiry-line {
+  display: block;
+  overflow: hidden;
+  padding: 0.05em 0.1em 0.2em 0.04em;
+  margin: -0.05em 0 -0.2em -0.04em;
+}
+
+.enquiry-line > span {
+  display: block;
+}
+
+.enquiry .enquiry-hint {
+  margin-bottom: 1.1rem;
+  font-family: "PP Neue", sans-serif;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.enquiry-services {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  max-width: 32rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.enquiry .enquiry-service {
+  transition:
+    color 0.35s ease,
+    background-color 0.35s ease,
+    border-color 0.35s ease,
+    box-shadow 0.35s ease,
+    transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* chosen: solid, and its plus becomes a tick */
+.enquiry .enquiry-service[aria-pressed="true"] {
+  --btn-ink: var(--color-surface);
+  --btn-glass-base: var(--color-text);
+  --btn-glass-border: var(--color-text);
+  --btn-glass-border-hover: var(--color-text);
+  --btn-glass-highlight: rgba(255, 255, 255, 0.22);
+  --btn-glass-highlight-hover: rgba(255, 255, 255, 0.34);
+}
+
+.enquiry-mark {
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+}
+
+.enquiry-mark::before,
+.enquiry-mark::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0.7rem;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+  transform: translate(-50%, -50%);
+  transition:
+    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.enquiry-mark::after {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+@media (hover: hover) {
+  .enquiry .enquiry-service:hover {
+    transform: translateY(-2px);
+  }
+
+  .enquiry .enquiry-service[aria-pressed="false"]:hover {
+    --btn-glass-base: rgba(88, 106, 107, 0.24);
+  }
+
+  .enquiry-service:hover .enquiry-mark::before {
+    transform: translate(-50%, -50%) rotate(90deg);
+  }
+
+  .enquiry-service:hover .enquiry-mark::after {
+    transform: translate(-50%, -50%) rotate(180deg);
+  }
+}
+
+.enquiry-service[aria-pressed="true"] .enquiry-mark::before {
+  width: 0.4rem;
+  transform: translate(calc(-50% - 0.2rem), calc(-50% + 0.1rem)) rotate(45deg);
+}
+
+.enquiry-service[aria-pressed="true"] .enquiry-mark::after {
+  width: 0.72rem;
+  transform: translate(calc(-50% + 0.13rem), -50%) rotate(-50deg);
+}
+
+.enquiry-side--details {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(2rem, 3.8svh, 2.25rem);
+  min-height: 34rem;
+  padding-left: clamp(2rem, 5vw, 6rem);
+  border-left: 1px solid var(--enquiry-line);
+}
+
+.enquiry-field {
+  position: relative;
+}
+
+.enquiry-field label {
+  display: block;
+  font-family: "PP Neue", sans-serif;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.enquiry-field :is(input, textarea) {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0 0.7rem;
+  border: 0;
+  border-bottom: 1px solid var(--enquiry-line);
+  border-radius: 0;
+  appearance: none;
+  background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat;
+  outline: none;
+  color: inherit;
+  font-family: "AppleRegular", serif;
+  font-size: clamp(1.4rem, 1.15rem + 0.8vw, 2rem);
+  line-height: 1.25;
+  transition: background-size 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* the line fills from the left */
+.enquiry-field :is(input, textarea):focus {
+  background-size: 100% 1px;
+}
+
+.enquiry-field textarea {
+  min-height: 6.5rem;
+  resize: vertical;
+}
+
+.enquiry-field [aria-invalid="true"] {
+  border-bottom-color: var(--enquiry-error);
+}
+
+.enquiry .enquiry-error,
+.enquiry .enquiry-status {
+  font-family: "PP Neue", sans-serif;
+  font-size: 0.95rem;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--enquiry-error);
+}
+
+/* in the gap under its field, taking no room: nothing moves when it shows */
+.enquiry .enquiry-error {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: 0.3rem;
+  font-size: 0.9rem;
+}
+
+.enquiry-send {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+}
+
+.enquiry-submit[aria-disabled] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.enquiry-done {
+  margin-block: auto;
+  outline: none;
+  animation: enquiry-done 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes enquiry-done {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem);
+  }
+}
+
+.enquiry .enquiry-done-title {
+  display: block;
+  font-size: clamp(2.6rem, 4.6vw, 5.2rem);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.enquiry .enquiry-done-text {
+  display: block;
+  max-width: 28rem;
+  margin: 1.5rem 0 2rem;
+  font-family: "PP Neue", sans-serif;
+  font-size: 1.1rem;
+  font-weight: 400;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* one under the other */
+@media (max-width: 860px) {
+  .enquiry-form {
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(3rem, 8svh, 4.5rem);
+  }
+
+  .enquiry-side--services {
+    padding-right: 0;
+  }
+
+  .enquiry-side--details {
+    gap: 2rem;
+    padding: clamp(3rem, 8svh, 4.5rem) 0 0;
+    border-top: 1px solid var(--enquiry-line);
+    border-left: 0;
+  }
+
+  .enquiry-title {
+    font-size: clamp(3rem, 13vw, 6rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enquiry-done {
+    animation: none;
+  }
+
+  .enquiry .enquiry-service,
+  .enquiry-mark::before,
+  .enquiry-mark::after,
+  .enquiry-field :is(input, textarea) {
+    transition: none;
+  }
+}
+
+/* small screens: 3rem from the packaging above (1.5rem of it its own) and to
+   the footer below */
+@media (max-width: 640px) {
+  .enquiry {
+    padding-block: 1.5rem 3rem;
+  }
+}

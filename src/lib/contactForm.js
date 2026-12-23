@@ -2,6 +2,8 @@
 // payload shape sent to POST /api/contact, and how a submission is
 // validated. Imported by both the form (components/Contact.jsx) and the API
 // route (app/api/contact/route.js), so client and server always agree.
+// The home page's project enquiry goes the same way, with its own fields (below).
+import { SERVICE_NAMES } from "../data/services.js";
 
 export const PROJECT_TYPE_OPTIONS = [
   "Branding",
@@ -105,4 +107,53 @@ export function describeErrors(errors) {
   const list =
     parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
   return `Please add ${list}.`;
+}
+
+// -- the project enquiry (components/ProjectEnquiry.jsx) ------------------------
+// Sent to the same route, told apart by `form`.
+
+export const ENQUIRY_FORM = "project-enquiry";
+export const EMPTY_ENQUIRY = { services: [], name: "", email: "", phone: "", message: "" };
+export const ENQUIRY_FIELDS = ["name", "email", "phone", "message"]; // as on the form
+
+// digits, with the usual spaces, dashes, dots and brackets, and a leading +
+const PHONE_PATTERN = /^\+?[\d\s().-]+$/;
+const isPhone = (value) => {
+  const digits = value.replace(/\D/g, "").length;
+  return PHONE_PATTERN.test(value) && digits >= 7 && digits <= 15;
+};
+
+// What the phone field keeps of what is typed or pasted into it: digits only, after
+// the + of a country code.
+export function phoneInput(value) {
+  const plus = /^[^\d]*\+/.test(value) ? "+" : "";
+  return plus + value.replace(/\D/g, "").slice(0, 15);
+}
+
+export function toEnquiry(raw = {}) {
+  const chosen = Array.isArray(raw.services) ? raw.services : [];
+  return {
+    form: ENQUIRY_FORM,
+    services: SERVICE_NAMES.filter((name) => chosen.includes(name)), // only real ones, once each
+    name: asTrimmedString(raw.name),
+    email: asTrimmedString(raw.email),
+    phone: asTrimmedString(raw.phone),
+    message: asTrimmedString(raw.message),
+  };
+}
+
+// { field: what to do about it } for every invalid field; {} when it can be sent
+export function enquiryErrors({ name, email, phone, message }) {
+  const errors = {};
+  if (!name) errors.name = "Please add your name.";
+  else if (name.length > MAX_LENGTH.name) errors.name = "Please use a shorter name.";
+  if (!email) errors.email = "Please add your email address.";
+  else if (email.length > MAX_LENGTH.email || !EMAIL_PATTERN.test(email)) {
+    errors.email = "Please use an email like name@company.com.";
+  }
+  if (!phone) errors.phone = "Please add your phone number.";
+  else if (!isPhone(phone)) errors.phone = "Please enter 7 to 15 digits.";
+  if (!message) errors.message = "Please tell us a little about the project.";
+  else if (message.length > MAX_LENGTH.message) errors.message = "Please use a shorter message.";
+  return errors;
 }

@@ -1,5 +1,7 @@
-// The carousel's items: the images in public/ProjectsImg (ASSET1..N), in
-// order - each entry below describes the image at the same position.
+// The carousel's items, each with its image in public/ProjectsImg (`file`).
+// Packaging work is named packaging-01.. in this order (the Work page's
+// tunnel gallery uses the same files, workTunnel/projects.js); the rest keep
+// their ASSET names.
 // RingCarousel.js reads `item.src` and `item.crop` (see buildPlanes());
 // the rest feeds the project detail view in WorkRingCarousel.jsx.
 //
@@ -10,6 +12,7 @@
 // RingCarousel.js itself, per the integration brief.
 const projects = [
   {
+    file: "ASSET1.webp",
     title: "JCT Business Cards",
     client: "Janger Construction & Trading Co.",
     category: "Brand Identity",
@@ -18,6 +21,7 @@ const projects = [
       "A blueprint-led identity for a construction and trading firm: a monoline house mark, architectural line work and a deep-teal palette carried across textured business cards.",
   },
   {
+    file: "ASSET2.webp",
     title: "Oral-B Everyday Smile",
     client: "Oral-B",
     category: "Advertising",
@@ -26,6 +30,7 @@ const projects = [
       "A close, candid key visual for Oral-B: a natural, freckled smile caught mid-brush, with the brand mark riding the brush head so the product sits at the heart of the frame.",
   },
   {
+    file: "packaging-01.webp",
     title: "Celestia Eucalyptus & Rosemary",
     client: "LDE Cosmetics",
     category: "Packaging Design",
@@ -34,6 +39,7 @@ const projects = [
       "Wrap artwork for Celestia's herbal glycerine bar: eucalyptus and rosemary over a painterly deep green, laid out to print as a single dieline.",
   },
   {
+    file: "packaging-02.webp",
     title: "Premium Jasmine Agarbatti",
     category: "Packaging Design",
     deliverables: ["Carton design", "Product styling"],
@@ -41,6 +47,7 @@ const projects = [
       "A Hindi-language carton for a premium jasmine incense line: a mandala crown above a photographic jasmine field, shown in a bright split-colour flat lay.",
   },
   {
+    file: "packaging-03.webp",
     title: "Freezo Fresh Belgium Chocolate",
     client: "Freezo Fresh",
     category: "Packaging Design",
@@ -50,6 +57,7 @@ const projects = [
     crop: { x: 0.0255, y: 0.0829, w: 0.9474, h: 0.8389 },
   },
   {
+    file: "packaging-04.webp",
     title: "Just Sipp Chai 20",
     client: "Just Sipp",
     category: "Packaging Design",
@@ -59,6 +67,7 @@ const projects = [
     crop: { x: 0.0287, y: 0.0750, w: 0.9410, h: 0.8533 },
   },
   {
+    file: "ASSET7.webp",
     title: "Guppeee",
     client: "Guppeee",
     category: "Brand Identity",
@@ -67,6 +76,7 @@ const projects = [
       "A complete identity for an Uttarakhand ice-cream brand, 'delight of uttarakhand': logo, tubs, cone sleeves, business cards, signage and carry bags.",
   },
   {
+    file: "packaging-05.webp",
     title: "Just Sipp Kadak Tea",
     client: "Just Sipp",
     category: "Packaging Design",
@@ -76,6 +86,7 @@ const projects = [
     crop: { x: 0.0207, y: 0.0766, w: 0.9553, h: 0.8485 },
   },
   {
+    file: "packaging-06.webp",
     title: "Magic Hustle Mango Duet",
     client: "Magic Hustle",
     category: "Packaging Design",
@@ -85,7 +96,7 @@ const projects = [
   },
 ];
 
-export const workSlides = projects.map((project, i) => ({
+export const workSlides = projects.map((project) => ({
   ...project,
-  src: `/ProjectsImg/ASSET${i + 1}.webp`,
+  src: `/ProjectsImg/${project.file}`,
 }));

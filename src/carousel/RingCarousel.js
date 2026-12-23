@@ -1452,6 +1452,7 @@ export class RingCarousel {
 
         this.composer.dispose();
         this.renderer.dispose();
+        this.renderer.forceContextLoss(); // browsers limit live contexts: release it now
         if (canvas.parentNode === this.container) this.container.removeChild(canvas);
     }
 }

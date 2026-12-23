@@ -8,6 +8,8 @@ import IntroLoader from "@/components/IntroLoader";
 import Footer from "@/components/Footer";
 import SiteFluid from "@/components/SiteFluid";
 import PageTransition from "@/components/PageTransition";
+import CallButton from "@/components/CallButton";
+import WhatsAppButton from "@/components/WhatsAppButton";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -69,7 +71,7 @@ export default function RootLayout({ children }) {
         <Script id="disable-scroll-restoration" strategy="beforeInteractive">
           {"try{if('scrollRestoration' in history){history.scrollRestoration='manual';}}catch(e){}"}
         </Script>
-        {/* the entry intro (IntroLoader.jsx): its black overlay is part of
+        {/* the entry intro (IntroLoader.jsx): its overlay is part of
             the server-rendered HTML, so nothing under it is seen first.
             Scrolling is locked before first paint. */}
         <Script id="intro-lock" strategy="beforeInteractive">
@@ -91,6 +93,10 @@ export default function RootLayout({ children }) {
           <Footer />
           <SiteFluid />
         </div>
+        {/* fixed bottom-right: opens a WhatsApp chat with the studio */}
+        <WhatsAppButton />
+        {/* fixed at the right edge: the number to call */}
+        <CallButton />
       </body>
     </html>
   );

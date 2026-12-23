@@ -1,0 +1,327 @@
+/* The Work page's tunnel gallery (WorkTunnelGallery.jsx). A light space in
+   the site's own colours: the stage behind the canvas is the tunnel's far
+   haze (workTunnel/config.js PALETTE.haze), so the distance and the page
+   are one tone. */
+
+.work-tunnel {
+  position: relative;
+  width: 100%;
+  height: 100svh;
+  overflow: hidden;
+  background: #e1e2dd; /* PALETTE.haze */
+  color: var(--color-text);
+}
+
+.work-tunnel__stage {
+  position: absolute;
+  inset: 0;
+  /* travel is the gallery's own: no page scroll, pull-to-refresh or
+     overscroll bounce underneath a swipe */
+  touch-action: none;
+  overscroll-behavior: none;
+  outline: none;
+}
+
+.work-tunnel__stage:focus-visible {
+  outline: 2px solid rgba(7, 47, 51, 0.35);
+  outline-offset: -6px;
+}
+
+.work-tunnel__canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* without WebGL: a still tunnel - the dark green ceiling and floor framing
+   the light walls, with the grid's lines in the site's ink */
+.work-tunnel__stage[data-fallback] {
+  background:
+    radial-gradient(circle at 50% 46%, #ecece8 0 10%, transparent 30%), /* a soft light ahead */
+    repeating-linear-gradient(90deg, rgba(7, 47, 51, 0.07) 0 1px, transparent 1px 4rem),
+    repeating-linear-gradient(0deg, rgba(7, 47, 51, 0.07) 0 1px, transparent 1px 4rem),
+    linear-gradient(#072f33 0 20%, #e7e8e3 20% 80%, #072f33 80%);
+}
+
+/* -- the category selector and hint, bottom centre -------------------- */
+
+.work-tunnel__ui {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(2rem + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  pointer-events: none;
+}
+
+.work-tunnel__ui[data-focused] {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.work-tunnel__ui {
+  transition:
+    opacity 0.45s ease,
+    transform 0.45s ease;
+}
+
+.work-tunnel__hint {
+  margin: 0;
+  font-family: "IBM", monospace;
+  font-size: 0.66rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: rgba(231, 232, 227, 0.7); /* light, over the dark green floor */
+  transition: opacity 0.8s ease;
+}
+
+.work-tunnel__hint[data-moved] {
+  opacity: 0;
+}
+
+.work-tunnel__hint-touch {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .work-tunnel__hint-wheel {
+    display: none;
+  }
+
+  .work-tunnel__hint-touch {
+    display: inline;
+  }
+
+  .work-tunnel__explore .work-tunnel__explore-wheel {
+    display: none;
+  }
+
+  .work-tunnel__explore .work-tunnel__explore-touch {
+    display: inline;
+  }
+}
+
+/* -- over a project: "Click to Explore" ---------------------------------
+   The outer box is moved by the gallery to the centre of the hovered image
+   (a transform, whenever it moves); the pill inside comes and goes. */
+.work-tunnel__explore {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.work-tunnel__explore-pill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.5rem 0.3rem 0.62rem;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 999px;
+  background: rgba(236, 236, 232, 0.72);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 16px -10px rgba(7, 47, 51, 0.5);
+  font-family: "IBM", monospace;
+  font-size: 0.55rem;
+  line-height: 1;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: rgba(7, 47, 51, 0.85);
+  opacity: 0;
+  transform: translate(-50%, calc(-50% + 4px)) scale(0.96);
+  transition:
+    opacity 0.28s ease,
+    transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.work-tunnel__explore[data-show] .work-tunnel__explore-pill {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.work-tunnel__explore-arrow {
+  width: 0.6rem;
+  height: 0.6rem;
+  opacity: 0.7;
+  transform: translateX(-2px);
+  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.08s;
+}
+
+.work-tunnel__explore[data-show] .work-tunnel__explore-arrow {
+  transform: translateX(0);
+}
+
+.work-tunnel__explore-touch {
+  display: none;
+}
+
+/* -- Exit, bottom left, while a project is open ------------------------ */
+.work-tunnel__exit {
+  position: absolute;
+  left: calc(1.75rem + env(safe-area-inset-left, 0px));
+  bottom: calc(2rem + env(safe-area-inset-bottom, 0px));
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.72rem 1.2rem 0.72rem 0.9rem;
+  border: 1px solid rgba(88, 106, 107, 0.38);
+  border-radius: 999px;
+  background: rgba(236, 236, 232, 0.62);
+  -webkit-backdrop-filter: blur(12px) saturate(1.1);
+  backdrop-filter: blur(12px) saturate(1.1);
+  box-shadow:
+    0 14px 34px -22px rgba(7, 47, 51, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  font-family: "IBM", monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--color-text);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  transition:
+    opacity 0.35s ease,
+    transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1),
+    background-color 0.3s ease,
+    visibility 0s linear 0.45s;
+}
+
+.work-tunnel__exit[data-show] {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  transition:
+    opacity 0.45s ease 0.25s,
+    transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) 0.25s,
+    background-color 0.3s ease,
+    visibility 0s;
+}
+
+.work-tunnel__exit:hover {
+  background: rgba(236, 236, 232, 0.85);
+}
+
+.work-tunnel__exit:focus-visible {
+  outline: 2px solid rgba(7, 47, 51, 0.5);
+  outline-offset: 2px;
+}
+
+.work-tunnel__exit-icon {
+  width: 0.9rem;
+  height: 0.9rem;
+  transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.work-tunnel__exit:hover .work-tunnel__exit-icon {
+  transform: translateX(-2px);
+}
+
+/* a glass capsule like the nav's: two equal options and a sliding ink pill */
+.work-tunnel-filter {
+  --pad: 0.3rem;
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: var(--pad);
+  border: 1px solid rgba(88, 106, 107, 0.38);
+  border-radius: 999px;
+  background: rgba(236, 236, 232, 0.55);
+  -webkit-backdrop-filter: blur(12px) saturate(1.1);
+  backdrop-filter: blur(12px) saturate(1.1);
+  box-shadow:
+    0 14px 34px -22px rgba(7, 47, 51, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  pointer-events: auto;
+}
+
+.work-tunnel-filter__thumb {
+  position: absolute;
+  top: var(--pad);
+  bottom: var(--pad);
+  left: var(--pad);
+  width: calc(50% - var(--pad));
+  border-radius: 999px;
+  background: var(--color-text);
+  box-shadow: 0 6px 16px -8px rgba(7, 47, 51, 0.6);
+  transition: transform 0.55s cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+.work-tunnel-filter[data-index="1"] .work-tunnel-filter__thumb {
+  transform: translateX(100%);
+}
+
+.work-tunnel-filter__option {
+  position: relative;
+  z-index: 1;
+  min-width: 8.5rem;
+  padding: 0.85rem 1.6rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font-family: "IBM", monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(7, 47, 51, 0.6);
+  cursor: pointer;
+  transition: color 0.4s ease;
+}
+
+.work-tunnel-filter__option:hover {
+  color: var(--color-text);
+}
+
+.work-tunnel-filter__option[aria-checked="true"] {
+  color: var(--color-surface);
+  cursor: default;
+}
+
+.work-tunnel-filter__option:focus-visible {
+  outline: 2px solid rgba(7, 47, 51, 0.5);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .work-tunnel__ui {
+    bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+    gap: 0.75rem;
+  }
+
+  .work-tunnel__exit {
+    left: calc(1.25rem + env(safe-area-inset-left, 0px));
+    bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .work-tunnel-filter__option {
+    min-width: 0;
+    padding: 0.8rem 1.15rem;
+    font-size: 0.66rem;
+    letter-spacing: 0.16em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .work-tunnel-filter__thumb,
+  .work-tunnel__hint,
+  .work-tunnel__ui,
+  .work-tunnel__explore-pill,
+  .work-tunnel__explore-arrow,
+  .work-tunnel__exit,
+  .work-tunnel__exit[data-show],
+  .work-tunnel__exit-icon {
+    transition: none;
+  }
+}

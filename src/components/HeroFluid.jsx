@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Text } from "troika-three-text";
 import { createFluid } from "@/lib/stableFluid";
+import { createFluidText } from "@/lib/fluidText";
 
 // One R3F canvas for the whole hero: a GPU stable-fluids simulation (velocity
 // + ink) drawn as a soft ink layer, plus Troika copies of the hero text whose
@@ -45,6 +46,9 @@ const CONFIG = {
   // text displacement: px of drift added per px/s of flow, and its soft cap
   DISPLACE_GAIN: 0.055,
   DISPLACE_MAX: 12,
+  // the intro's headings (fluidText.js): how far red and blue come apart, as a
+  // share of the push
+  TEXT_SPLIT: 0.3,
   SETTLE_MS: 4500,
 };
 
@@ -528,6 +532,41 @@ function HeroNotes({ root, textUniforms, pointer }) {
   return null;
 }
 
+// The intro's headings, pushed along by the fluid (lib/fluidText.js).
+function IntroText({ root, textUniforms, pointer }) {
+  const gl = useThree((s) => s.gl);
+  const camera = useThree((s) => s.camera);
+  const scene = useThree((s) => s.scene);
+  const invalidate = useThree((s) => s.invalidate);
+  const texts = useRef(null);
+
+  useEffect(() => {
+    const made = createFluidText({ scene, root, textUniforms, split: CONFIG.TEXT_SPLIT });
+    let disposed = false;
+    const sample = made.sample();
+    precompile(gl, sample, camera, scene).then(() => {
+      if (disposed) return;
+      // (kept until then: the program lives as long as something uses it)
+      texts.current = made;
+    });
+    return () => {
+      disposed = true;
+      texts.current = null;
+      made.dispose();
+      sample.material.dispose();
+    };
+  }, [root, scene, textUniforms, gl, camera]);
+
+  useFrame(() => {
+    const p = pointer.current;
+    const holding = texts.current?.frame(performance.now(), p.inside ? p.tx : null, p.ty, p.visible ? p.activeUntil : 0);
+    // the fluid may be about to sleep: never while it still holds a text
+    if (holding) invalidate();
+  });
+
+  return null;
+}
+
 // tx/ty is the raw pointer, bx/by the brush; the brush is only ever seeded
 // from a real pointer sample (see useFrame), never from this origin
 function resetPointer(p) {
@@ -538,7 +577,7 @@ function resetPointer(p) {
   });
 }
 
-function Scene({ root, tablet, look, ink }) {
+function Scene({ root, tablet, look, ink, introText }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const size = useThree((s) => s.size);
@@ -783,6 +822,7 @@ function Scene({ root, tablet, look, ink }) {
         />
       ))}
       <HeroNotes root={root} textUniforms={fluid.textUniforms} pointer={pointer} />
+      {introText && <IntroText root={root} textUniforms={fluid.textUniforms} pointer={pointer} />}
     </>
   );
 }
@@ -819,7 +859,8 @@ export const DARK_FLUID_LOOK = { ...HERO_FLUID_LOOK, bloom: 0.085, inkAlpha: 0.3
 // bloom, sheen } and optionally colorA / colorB) for another page; the hero itself uses CONFIG as is.
 // `ink={false}` keeps the text/note warping but leaves the ink to a
 // shared layer (the home page draws one across all its sections).
-export default function HeroFluid({ look, ink = true } = {}) {
+// `introText`: the intro's headings are pushed along too (home page only).
+export default function HeroFluid({ look, ink = true, introText = false } = {}) {
   const wrapRef = useRef(null);
   const [state, setState] = useState({ enabled: false, root: null, tablet: false });
 
@@ -855,7 +896,7 @@ export default function HeroFluid({ look, ink = true } = {}) {
           camera={{ position: [0, 0, 100], near: 0.1, far: 200, zoom: 1 }}
           gl={{ antialias: false, alpha: true, powerPreference: "high-performance" }}
         >
-          <Scene root={state.root} tablet={state.tablet} look={look} ink={ink} />
+          <Scene root={state.root} tablet={state.tablet} look={look} ink={ink} introText={introText} />
         </Canvas>
         </FluidBoundary>
       )}

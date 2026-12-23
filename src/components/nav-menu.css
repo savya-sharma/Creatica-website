@@ -1,0 +1,476 @@
+/* -- the menu (Navbar.jsx) ----------------------------------------------------
+   Closed, a thin glass capsule. Open, that same piece of glass widens, then grows into a
+   rounded card (GSAP, Navbar.jsx): the capsule's contents become its top
+   row, and in it are pills like the site's own buttons. Light drifts inside the
+   glass at full-card size, so opening just uncovers more of it. The wrapper is
+   only as high as the bar, so the open menu floats over the page and never
+   affects layout. Every look knob is a --menu-* variable. */
+.nav-menu {
+  /* dark text on the (light) glass; flipped for the dark pages below */
+  --menu-fg: var(--color-text);
+  --menu-bar: calc(var(--menu-s) * 0.56); /* the capsule's height */
+  --menu-capsule: calc(var(--menu-s) * 1.7); /* and its width */
+  --menu-pad: calc(var(--menu-s) * 0.3); /* inside them, left and right */
+  /* the open card's left and right text margins: its padding, a row's, borders */
+  --menu-inset: calc(1.85rem + 2px);
+  --menu-w: min(20rem, max(15rem, calc(100vw - 2 * var(--nav-pad-x, 2.5rem) - 8rem)));
+
+  /* the glass of the site's buttons (.btn-glass, globals.css) */
+  --menu-glass-base: rgba(88, 106, 107, 0.1);
+  --menu-glass-sheen: rgba(88, 106, 107, 0.16); /* a row or button in the card, pointed at */
+  --menu-glass-blur: 10px;
+  --menu-glass-saturate: 150%;
+  --menu-glass-border: rgba(88, 106, 107, 0.38);
+  --menu-glass-highlight: rgba(255, 255, 255, 0.4);
+  --menu-glass-shadow: rgba(7, 47, 51, 0.3);
+  /* the moving light is the site's slate green (#586a6b), kept low and soft;
+     the names are historical - violet = main, lilac = lighter, indigo = deeper */
+  --menu-light-violet: rgba(88, 106, 107, 0.38);
+  --menu-light-lilac: rgba(140, 158, 159, 0.28);
+  --menu-light-indigo: rgba(64, 84, 85, 0.32);
+  /* 1 = the base drift (43s to 113s per cycle); raise to slow it further */
+  --menu-light-slowness: 1;
+
+  position: absolute;
+  top: 1rem;
+  right: var(--nav-pad-x, 2.5rem);
+  width: var(--menu-w);
+  height: var(--menu-s);
+  z-index: 12;
+}
+
+.nav-dark .nav-menu {
+  --menu-fg: var(--color-surface);
+  --menu-glass-base: rgba(206, 207, 201, 0.1);
+  --menu-glass-sheen: rgba(206, 207, 201, 0.14);
+  --menu-glass-border: rgba(206, 207, 201, 0.38);
+  --menu-glass-highlight: rgba(255, 255, 255, 0.16);
+  --menu-glass-shadow: rgba(0, 0, 0, 0.35);
+  --menu-light-violet: rgba(88, 106, 107, 0.7);
+  --menu-light-lilac: rgba(140, 158, 159, 0.36);
+  --menu-light-indigo: rgba(88, 106, 107, 0.55);
+}
+
+.nav-menu-glass {
+  position: absolute;
+  top: calc((var(--menu-s) - var(--menu-bar)) / 2);
+  right: 0;
+  width: var(--menu-capsule);
+  height: var(--menu-bar);
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: calc(var(--menu-bar) / 2);
+  border: 1px solid var(--menu-glass-border);
+  background-color: var(--menu-glass-base);
+  -webkit-backdrop-filter: blur(var(--menu-glass-blur))
+    saturate(var(--menu-glass-saturate));
+  backdrop-filter: blur(var(--menu-glass-blur))
+    saturate(var(--menu-glass-saturate));
+  box-shadow:
+    inset 0 1px 0 var(--menu-glass-highlight),
+    0 6px 16px -10px var(--menu-glass-shadow);
+}
+
+/* full-menu-size light field, anchored top-right; the glass reveals it */
+.nav-menu-light {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--menu-w);
+  height: var(--menu-full-h, calc(var(--menu-s) * 6));
+  pointer-events: none;
+  z-index: 0;
+}
+
+.nav-menu-blob {
+  position: absolute;
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  will-change: transform;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+
+.nav-menu-blob-a {
+  width: 95%;
+  top: -38%;
+  right: -30%;
+  background: radial-gradient(circle, var(--menu-light-violet), transparent 62%);
+  animation-name: menu-drift-a;
+  animation-duration: calc(43s * var(--menu-light-slowness));
+  animation-delay: -11s;
+}
+
+.nav-menu-blob-b {
+  width: 100%;
+  bottom: -45%;
+  left: -30%;
+  background: radial-gradient(circle, var(--menu-light-indigo), transparent 62%);
+  animation-name: menu-drift-b;
+  animation-duration: calc(61s * var(--menu-light-slowness));
+  animation-delay: -23s;
+}
+
+.nav-menu-blob-c {
+  width: 70%;
+  top: 20%;
+  left: 15%;
+  background: radial-gradient(circle, var(--menu-light-lilac), transparent 64%);
+  animation-name: menu-drift-c;
+  animation-duration: calc(79s * var(--menu-light-slowness));
+  animation-delay: -37s;
+}
+
+/* oversized so rotating it never uncovers an edge; a full turn returns the
+   identical picture, so it loops without a visible seam */
+.nav-menu-blob-swirl {
+  width: 190%;
+  top: -45%;
+  right: -70%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    rgba(140, 158, 159, 0.16) 50deg,
+    transparent 110deg,
+    rgba(88, 106, 107, 0.14) 200deg,
+    transparent 260deg,
+    rgba(140, 158, 159, 0.12) 320deg,
+    transparent 360deg
+  );
+  /* keeps the cone's pinch point out of sight */
+  -webkit-mask-image: radial-gradient(circle, transparent 14%, #000 42%);
+  mask-image: radial-gradient(circle, transparent 14%, #000 42%);
+  animation-name: menu-swirl;
+  animation-duration: calc(113s * var(--menu-light-slowness));
+  animation-timing-function: linear;
+  animation-direction: normal;
+}
+
+/* soft edge light under the trigger, where it joins the dropdown */
+.nav-menu-edge {
+  position: absolute;
+  top: calc(var(--menu-s) * 0.1);
+  right: 0;
+  width: 70%;
+  height: calc(var(--menu-s) * 1.8);
+  background: radial-gradient(
+    ellipse at 100% 50%,
+    rgba(255, 255, 255, 0.16),
+    transparent 68%
+  );
+}
+
+@keyframes menu-drift-a {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-32%, 34%, 0) scale(1.12); }
+  100% { transform: translate3d(-8%, 78%, 0) scale(0.94); }
+}
+
+@keyframes menu-drift-b {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(34%, -28%, 0) scale(1.1); }
+  100% { transform: translate3d(62%, -8%, 0) scale(0.92); }
+}
+
+@keyframes menu-drift-c {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(30%, 22%, 0) scale(1.15); }
+  100% { transform: translate3d(-18%, 46%, 0) scale(0.9); }
+}
+
+@keyframes menu-swirl {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-menu-blob {
+    animation: none;
+  }
+}
+
+/* open: more body to the glass, so the links read over whatever is behind it */
+.nav-menu-glass {
+  transition: background-color 0.5s ease;
+}
+
+.nav-menu-trigger[aria-expanded="true"] ~ .nav-menu-glass {
+  background-color: rgba(250, 244, 255, 0.5);
+}
+
+.nav-dark .nav-menu-trigger[aria-expanded="true"] ~ .nav-menu-glass {
+  background-color: rgba(7, 47, 51, 0.5);
+}
+
+.nav-menu-light {
+  transition: opacity 0.5s ease;
+}
+
+.nav-menu-trigger[aria-expanded="true"] ~ .nav-menu-glass .nav-menu-light {
+  opacity: 0.45;
+}
+
+/* (and over the WhatsApp button, where a low screen brings them together) */
+nav:has(.nav-menu-trigger[aria-expanded="true"]) {
+  z-index: 41;
+}
+
+/* -- the trigger: the capsule's contents, as easy to press as a full-size button -- */
+.nav-menu-trigger {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: var(--menu-capsule);
+  height: var(--menu-s);
+  padding: 0 var(--menu-pad);
+  border: 0;
+  background: none;
+  color: var(--menu-fg);
+  font-family: "PP Neue", sans-serif;
+  font-weight: 500;
+  font-size: calc(var(--menu-s) * 0.27);
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.nav-menu-trigger:focus-visible {
+  outline: none;
+}
+
+.nav-menu-trigger:focus-visible ~ .nav-menu-glass {
+  outline: 2px solid var(--menu-fg);
+  outline-offset: 2px;
+}
+
+/* in the open card its top row keeps the rows' margins: "Close" ends where their
+   arrows do */
+.nav-menu-word,
+.nav-menu-lines {
+  transition: translate 0.5s cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.nav-menu-trigger[aria-expanded="true"] :is(.nav-menu-word, .nav-menu-lines) {
+  translate: calc(var(--menu-pad) - var(--menu-inset)) 0;
+}
+
+/* "Menu" rolls over to "Close" */
+.nav-menu-word {
+  height: 1.3em;
+  overflow: hidden;
+  text-align: left;
+}
+
+.nav-menu-word > span {
+  display: block;
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-menu-trigger[aria-expanded="true"] .nav-menu-word > span {
+  transform: translateY(-100%);
+}
+
+/* two lines that cross */
+.nav-menu-lines {
+  position: relative;
+  flex: none;
+  width: calc(var(--menu-s) * 0.24);
+  height: calc(var(--menu-s) * 0.12);
+}
+
+.nav-menu-lines i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1.5px;
+  border-radius: 1px;
+  background: currentColor;
+  transition:
+    translate 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    rotate 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-menu-lines i:first-child {
+  top: 0;
+}
+
+.nav-menu-lines i:last-child {
+  bottom: 0;
+}
+
+.nav-menu-trigger[aria-expanded="true"] .nav-menu-lines i:first-child {
+  translate: 0 calc(var(--menu-s) * 0.06 - 0.75px);
+  rotate: 45deg;
+}
+
+.nav-menu-trigger[aria-expanded="true"] .nav-menu-lines i:last-child {
+  translate: 0 calc(var(--menu-s) * -0.06 + 0.75px);
+  rotate: -45deg;
+}
+
+/* -- the card ----------------------------------------------------------------- */
+.nav-menu-panel {
+  position: absolute;
+  top: var(--menu-s);
+  right: 0;
+  width: calc(var(--menu-w) - 2px);
+  visibility: hidden;
+  z-index: 1;
+}
+
+.nav-menu-inner {
+  padding: 0.25rem 0.75rem 0.75rem;
+}
+
+.nav-menu-list {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* (clips its label, which rises into it) */
+.nav-menu-item {
+  overflow: hidden;
+  border-radius: 999px;
+}
+
+.nav-menu .nav-menu-link {
+  display: block;
+  padding: 0 1.1rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--menu-fg);
+  font-family: "AppleRegular", serif;
+  font-size: clamp(1.5rem, 1.3rem + 0.7vw, 1.9rem);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  transition:
+    background-color 0.35s ease,
+    border-color 0.35s ease;
+}
+
+.nav-menu-reveal {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  height: 3rem;
+}
+
+/* numbered as the services are */
+.nav-menu-index {
+  flex: none;
+  font-family: "IBM", monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0;
+  opacity: 0.65;
+}
+
+.nav-menu .nav-menu-link .icon-arrow {
+  width: 1rem;
+  height: 1rem;
+  margin-left: auto;
+  opacity: 0;
+  translate: -0.5rem 0;
+  transition:
+    opacity 0.35s ease,
+    translate 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-menu .nav-menu-link.is-current {
+  border-color: var(--menu-glass-border);
+  background-color: var(--menu-glass-sheen);
+  box-shadow: inset 0 1px 0 var(--menu-glass-highlight);
+}
+
+.nav-menu .nav-menu-link:focus-visible {
+  outline: 2px solid var(--menu-fg);
+  outline-offset: -3px;
+}
+
+.nav-menu .nav-menu-link:is(.is-current, :focus-visible) .icon-arrow {
+  opacity: 1;
+  translate: 0 0;
+}
+
+@media (hover: hover) {
+  .nav-menu .nav-menu-link:hover {
+    background-color: var(--menu-glass-sheen);
+  }
+
+  .nav-menu .nav-menu-link:hover .icon-arrow {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+.nav-menu-socials {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.nav-menu .nav-menu-social {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--menu-glass-border);
+  border-radius: 999px;
+  color: var(--menu-fg);
+  font-family: "PP Neue", sans-serif;
+  font-size: 0.9rem;
+  font-weight: 500;
+  box-shadow: inset 0 1px 0 var(--menu-glass-highlight);
+  transition: background-color 0.35s ease;
+}
+
+.nav-menu-social-icon {
+  flex: none;
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.nav-menu .nav-menu-social:focus-visible {
+  outline: 2px solid var(--menu-fg);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .nav-menu .nav-menu-social:hover {
+    background-color: var(--menu-glass-sheen);
+  }
+}
+
+/* a phone on its side: the whole card has to fit */
+@media (max-height: 460px) {
+  .nav-menu .nav-menu-link {
+    font-size: 1.25rem;
+  }
+
+  .nav-menu-reveal {
+    height: 2.2rem;
+  }
+
+  .nav-menu .nav-menu-social {
+    height: 2.2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-menu-word,
+  .nav-menu-word > span,
+  .nav-menu-lines,
+  .nav-menu-lines i,
+  .nav-menu .nav-menu-link .icon-arrow {
+    transition: none;
+  }
+}

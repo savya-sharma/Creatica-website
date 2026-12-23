@@ -9,6 +9,10 @@
 // Then measured: frames that run well under target ask for one step down
 // (never up again, so quality never flickers). Callers apply a new ratio
 // only at moments where the change can't be seen.
+//
+// That lowered setting is for those soft shaders alone. Scenes with real
+// detail (the home hero) start from cappedPixelRatio(), which nothing
+// measured during a loader or a transition can lower.
 
 const MAX_RATIO = 1.5;
 const MIN_RATIO = 0.6;
@@ -25,15 +29,20 @@ function initialCap() {
   return ratio;
 }
 
-/** The pixel ratio to render a full-screen shader at, right now. */
-export function renderPixelRatio() {
-  if (cap === null) cap = initialCap();
+/** The device's pixel ratio, held to `limit` and the pixel budget: the same answer every time. */
+export function cappedPixelRatio(limit, width, height) {
   const dpr = window.devicePixelRatio || 1;
-  const area = Math.max(1, window.innerWidth * window.innerHeight);
+  const area = Math.max(1, width * height);
   // the budget only trims high-DPI extra resolution, never below 1x - a big
   // 1x screen keeps native detail; FrameWatch catches it if that is slow
   const budget = Math.max(1, Math.sqrt(PIXEL_BUDGET / area));
-  return Math.max(MIN_RATIO, Math.min(dpr, cap, budget));
+  return Math.max(MIN_RATIO, Math.min(dpr, limit, budget));
+}
+
+/** The pixel ratio to render a full-screen shader at, right now. */
+export function renderPixelRatio() {
+  if (cap === null) cap = initialCap();
+  return cappedPixelRatio(cap, window.innerWidth, window.innerHeight);
 }
 
 /** Measured frames were too slow: render one step lower from now on. */

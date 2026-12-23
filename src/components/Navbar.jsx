@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import gsap from "gsap";
@@ -8,8 +8,21 @@ import { FaInstagram, FaLinkedinIn } from "react-icons/fa6";
 import { CustomEase } from "gsap/CustomEase";
 import { scrambleHoverProps } from "@/lib/scrambleHover";
 import { onLenisReady } from "@/lib/lenis";
+import CornerDownRightIcon from "./icons/CornerDownRightIcon";
+import "./nav-menu.css";
+import { WORK_PAGE_DARK_QUERY } from "@/data/workView";
 
 gsap.registerPlugin(CustomEase);
+
+// whether /work wants the light navbar right now (data/workView.js)
+const workDarkQuery = () => (WORK_PAGE_DARK_QUERY && typeof window !== "undefined" ? window.matchMedia(WORK_PAGE_DARK_QUERY) : null);
+const subscribeWorkDark = (onChange) => {
+  const query = workDarkQuery();
+  query?.addEventListener("change", onChange);
+  return () => query?.removeEventListener("change", onChange);
+};
+const getWorkDark = () => !!workDarkQuery()?.matches;
+const getWorkDarkOnServer = () => WORK_PAGE_DARK_QUERY === "all";
 
 // where the crown sits inside the navbar logo, as fractions of the rendered
 // logo image (measured by overlaying CROWN.svg on the logo; the crown is
@@ -20,15 +33,19 @@ const CROWN_RECT = { left: 0.3647, top: 0, width: 0.1813, height: 0.324 * (1701 
 const BURST_COUNT = 11;
 const MAX_LIVE_PARTICLES = 24;
 
+const CARD_RADIUS = 28; // px, of the open menu
+
 const SOCIAL_LINKS = [
   {
     href: "https://www.instagram.com/creaticacrown/",
     label: "Creatica Crown on Instagram",
+    name: "Instagram",
     Icon: FaInstagram,
   },
   {
     href: "https://www.linkedin.com/company/creaticacrown/posts/?feedView=all",
     label: "Creatica Crown on LinkedIn",
+    name: "LinkedIn",
     Icon: FaLinkedinIn,
   },
 ];
@@ -63,9 +80,10 @@ function isCurrentLink(href, pathname) {
 export default function Navbar() {
   const pathname = usePathname();
   const navRef = useRef(null);
-  // /work now renders the dark-background bee-flight page (WorkBee) -
-  // the standalone /playground route it used to live at has been removed
-  const isDark = pathname?.startsWith("/about") || pathname?.startsWith("/work");
+  // /about is dark; /work over the ring carousel's black backdrop, or the
+  // tunnel's dark green ceiling on a portrait screen (data/workView.js)
+  const workDark = useSyncExternalStore(subscribeWorkDark, getWorkDark, getWorkDarkOnServer);
+  const darkPage = pathname?.startsWith("/about") || (workDark && pathname?.startsWith("/work"));
 
   const menuRef = useRef(null);
   const glassRef = useRef(null);
@@ -75,78 +93,59 @@ export default function Navbar() {
   const closeMenuRef = useRef(null);
   const triggerRef = useRef(null);
 
-  // hides the fixed navbar on scroll-down and drops it back in on
-  // scroll-up, driven by the site's shared Lenis instance so it reacts to
-  // wheel/trackpad/touch input identically instead of racing a separate
-  // raw scroll listener
+  // The bar stays where it is while the page scrolls under it. Three things
+  // follow the scrolling: an open menu closes when it goes down, the page is
+  // softened behind the bar (never over the 3D journey, which has nothing to
+  // collide with), and over the dark footer the bar takes its light colours.
+  const [overPage, setOverPage] = useState(false);
   useEffect(() => {
-    const nav = navRef.current;
-    if (!nav) return;
-
-    let hidden = false;
-    // read once and on resize, not on every scroll tick (a forced layout
-    // read inside Lenis's per-frame scroll callback)
-    let navHeight = nav.offsetHeight;
-    const sizeObserver = new ResizeObserver(() => {
-      navHeight = nav.offsetHeight;
-    });
-    sizeObserver.observe(nav);
-
-    function setHidden(next) {
-      if (next === hidden) return;
-      hidden = next;
-      if (hidden) closeMenuRef.current?.();
-      gsap.to(nav, {
-        yPercent: hidden ? -100 : 0,
-        duration: 0.6,
-        ease: "power3.out",
-        overwrite: true,
-      });
-    }
-
-    function handleScroll(lenis) {
-      // stay visible near the top - avoids hiding before there's anything
-      // to scroll past and keeps direction changes right at 0 from
-      // flickering the nav
-      if (lenis.scroll < navHeight) {
-        setHidden(false);
-        return;
-      }
-
-      if (lenis.direction === 1) {
-        setHidden(true);
-      } else if (lenis.direction === -1) {
-        setHidden(false);
-      }
-    }
-
     let unsubscribeScroll = () => {};
     const cleanupLenisReady = onLenisReady((lenis) => {
-      unsubscribeScroll = lenis.on("scroll", handleScroll);
+      unsubscribeScroll = lenis.on("scroll", () => {
+        if (lenis.direction === 1) closeMenuRef.current?.();
+        // (on Home the page begins with what follows the journey: Hero.jsx)
+        const after = document.querySelector(".hero-interlude");
+        setOverPage(after ? after.getBoundingClientRect().top < 40 : lenis.scroll > 24);
+      });
     });
-
-    // keyboard users tabbing into a nav that was scrolled away must be able
-    // to see what they're focusing
-    const reveal = () => setHidden(false);
-    nav.addEventListener("focusin", reveal);
-
     return () => {
       cleanupLenisReady();
       unsubscribeScroll();
-      sizeObserver.disconnect();
-      nav.removeEventListener("focusin", reveal);
-      gsap.killTweensOf(nav);
     };
   }, []);
+
+  const [overFooter, setOverFooter] = useState(false);
+  const isDark = darkPage || overFooter;
+  useEffect(() => {
+    const footer = document.querySelector(".site-footer");
+    if (!footer) return undefined;
+    let observer = null;
+    const observe = () => {
+      observer?.disconnect();
+      // a line across the window at the middle of the logo
+      const box = navRef.current.querySelector(".nav-logo").getBoundingClientRect();
+      const y = Math.round(box.top + box.height / 2);
+      observer = new IntersectionObserver(([entry]) => setOverFooter(entry.isIntersecting), {
+        rootMargin: `-${y}px 0px -${Math.max(0, window.innerHeight - y - 1)}px 0px`,
+      });
+      observer.observe(footer);
+    };
+    observe();
+    window.addEventListener("resize", observe);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", observe);
+      setOverFooter(false);
+    };
+  }, [pathname]);
 
   // what the user last asked for (drives aria-expanded / inert straight
   // away), independent of where the open/close animation currently is
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // open: a thin bar grows LEFT from the trigger to the full menu width,
-  // then the panel drops DOWN from the bar's bottom edge (height animates
-  // from a fixed top edge, never scaled from the center), then the links
-  // and circles reveal. Close plays the same timeline backwards, so content
+  // open: the trigger's capsule grows LEFT to the full menu width, then opens
+  // into a rounded card (its size animates, it is never scaled), then the links
+  // and social buttons reveal. Close plays the same timeline backwards, so content
   // retracts first, the panel lifts, and the bar pulls back to the trigger.
   // Either can be interrupted by the other at any point: a click never gets
   // swallowed because an animation happens to be running - the timeline
@@ -169,33 +168,32 @@ export default function Navbar() {
 
     running?.kill();
     const items = panel.querySelectorAll(".nav-menu-reveal");
-    const circles = panel.querySelectorAll(".nav-menu-circle");
-    const trigger = menu.querySelector(".nav-menu-trigger");
+    const socials = panel.querySelectorAll(".nav-menu-social");
 
-    // the trigger and the dropdown are ONE glass surface: a single
-    // rectangle that starts as the trigger's square, widens to the full
-    // menu width, then drops to full height. The moving light lives inside
+    // the trigger and the card are ONE glass surface, which starts as the
+    // trigger's capsule, widens to the full menu width, then opens up. The moving light lives inside
     // it at full-menu size, so the glass simply uncovers more of it.
-    const startSize = trigger.offsetWidth;
+    gsap.set(glass, { clearProps: "width,height,top,borderRadius" });
+    const bar = { width: glass.offsetWidth, height: glass.offsetHeight, top: glass.offsetTop };
     const fullWidth = menu.offsetWidth;
-    const fullHeight = startSize + panel.offsetHeight + 2;
+    const fullHeight = menu.offsetHeight + panel.offsetHeight + 2;
     menu.style.setProperty("--menu-full-h", fullHeight + "px");
 
     gsap.set(panel, { visibility: "visible" });
-    gsap.set(glass, { width: startSize, height: startSize });
+    gsap.set(glass, { ...bar, borderRadius: bar.height / 2 });
     gsap.set(items, { yPercent: 110 });
-    gsap.set(circles, { scale: 0 });
+    gsap.set(socials, { opacity: 0, y: 10 });
 
     const tl = gsap.timeline({
       onReverseComplete: () => {
         gsap.set(panel, { visibility: "hidden" });
-        gsap.set(glass, { clearProps: "width,height" });
+        gsap.set(glass, { clearProps: "width,height,top,borderRadius" });
       },
     });
     tl.to(glass, { width: fullWidth, duration: 0.5, ease: "power3.inOut" })
-      .to(glass, { height: fullHeight, duration: 0.65, ease: "power4.out" }, ">-0.04")
+      .to(glass, { height: fullHeight, top: 0, borderRadius: CARD_RADIUS, duration: 0.65, ease: "power4.out" }, ">-0.04")
       .to(items, { yPercent: 0, duration: 0.5, stagger: 0.06, ease: "power3.out" }, "-=0.4")
-      .to(circles, { scale: 1, duration: 0.5, stagger: 0.08, ease: "back.out(1.6)" }, "<0.15");
+      .to(socials, { opacity: 1, y: 0, duration: 0.5, stagger: 0.08, ease: "power3.out" }, "<0.2");
     // reduced motion: same states, reached near-instantly
     if (prefersReducedMotion()) tl.timeScale(12);
     menuTimeline.current = tl;
@@ -348,7 +346,7 @@ export default function Navbar() {
   }
 
   return (
-    <nav className={isDark ? "nav-dark no-select" : "no-select"} ref={navRef}>
+    <nav className={isDark ? "nav-dark no-select" : "no-select"} data-over-page={overPage || undefined} ref={navRef}>
       <div className="nav-logo">
         <Link
           href="/"
@@ -375,9 +373,11 @@ export default function Navbar() {
           aria-controls="nav-menu-panel"
           onClick={toggleMenu}
         >
-          <span className="nav-menu-dice" aria-hidden="true">
-            <i />
-            <i />
+          <span className="nav-menu-word" aria-hidden="true">
+            <span>Menu</span>
+            <span>Close</span>
+          </span>
+          <span className="nav-menu-lines" aria-hidden="true">
             <i />
             <i />
           </span>
@@ -398,7 +398,11 @@ export default function Navbar() {
           >
             <div className="nav-menu-inner">
               <ul className="nav-menu-list">
+<<<<<<< HEAD
                 {MENU_LINKS.map((link) => {
+=======
+                {MENU_LINKS.map((link, index) => {
+>>>>>>> e8b5194 (new-version)
                   const current = isCurrentLink(link.href, pathname);
                   return (
                     <li key={link.href} className="nav-menu-item">
@@ -410,25 +414,34 @@ export default function Navbar() {
                         {...scrambleHoverProps}
                       >
                         <span className="nav-menu-reveal">
+<<<<<<< HEAD
                           <span className="nav-menu-current-dot" aria-hidden="true" />
                           <span className="scramble-target">{link.label}</span>
+=======
+                          <span className="nav-menu-index" aria-hidden="true">
+                            ({String(index + 1).padStart(3, "0")})
+                          </span>
+                          <span className="scramble-target">{link.label}</span>
+                          <CornerDownRightIcon />
+>>>>>>> e8b5194 (new-version)
                         </span>
                       </Link>
                     </li>
                   );
                 })}
               </ul>
-              <div className="nav-menu-circles">
-                {SOCIAL_LINKS.map(({ href, label, Icon }) => (
+              <div className="nav-menu-socials">
+                {SOCIAL_LINKS.map(({ href, label, name, Icon }) => (
                   <a
                     key={href}
-                    className="nav-menu-circle"
+                    className="nav-menu-social"
                     href={href}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={label}
                   >
                     <Icon className="nav-menu-social-icon" aria-hidden="true" />
+                    {name}
                   </a>
                 ))}
               </div>

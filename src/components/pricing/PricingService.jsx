@@ -108,7 +108,7 @@ export default function PricingService({ service }) {
           heading={intro.heading}
           text={intro.text}
           note={intro.note}
-          back={{ href: "/pricing", label: "Back to all pricing" }}
+          back={{ href: "/pricing", label: "Back to all pricing", instant: true }}
         />
 
         {plans?.length > 0 && <Plans plans={plans} note={plansNote} />}

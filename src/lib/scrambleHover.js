@@ -24,7 +24,7 @@ function prefersReducedMotion() {
 function getOriginalText(el) {
   const tween = el._scrambleTween;
   const isMidFlight = !!(tween && tween.isActive());
-  if (!isMidFlight) {
+  if (!isMidFlight) {   
     el.dataset.scrambleOriginal = el.textContent;
   }
   return el.dataset.scrambleOriginal;

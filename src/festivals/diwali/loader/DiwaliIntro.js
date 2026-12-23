@@ -5,7 +5,7 @@ import { renderPixelRatio, FrameWatch } from "@/lib/renderQuality";
 import "./loader.css";
 
 // The Diwali entry loader's scene (registry theme `loader.scene: "diwali"`):
-// IntroLoader.jsx uses it in place of the default marble (IntroReveal),
+// IntroLoader.jsx uses it in place of the default (IntroReveal),
 // through the same interface - created behind the dial, it emerges from the
 // overlay's colour and keeps rendering; setLoad() feeds it the count, play()
 // opens it into the hero, dispose() stops it all. With no festival the

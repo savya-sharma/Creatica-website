@@ -8,7 +8,8 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { vertexShader, fragmentShader } from "./shaders/monitorDisplayShader";
 import { projects } from "@/data/projects";
 import { whenIdle } from "@/lib/whenIdle";
-import { onPreloaderDone } from "@/lib/preloader";
+import { onPageEntered } from "@/lib/preloader";
+import { whenNoTransition } from "@/lib/pageCurtain";
 import RollingText from "./RollingText";
 
 const DEFAULT_DISPLAY_IMAGE = "/BrandsImg/DEFAULT-IMG-2048.webp";
@@ -101,9 +102,16 @@ export default function ManifestoMonitor() {
         .setFromObject(model)
         .getCenter(new THREE.Vector3());
       model.position.sub(center);
-      monitorGroup.add(model);
-      measureMonitor();
-      resize();
+      // its programs compiled off the main thread first (where the browser
+      // can): compiled by the first frame that draws it, they froze the page
+      // for most of a second
+      const show = () => {
+        if (disposed) return;
+        monitorGroup.add(model);
+        measureMonitor();
+        resize();
+      };
+      renderer.compileAsync(model, camera, scene).then(show, show);
     });
 
     // The brand images are display-sized copies (1426x1600, ~9 MB each once
@@ -228,7 +236,7 @@ export default function ManifestoMonitor() {
       }
     }
     const cancelTexturePreload = canHover
-      ? onPreloaderDone(() => {
+      ? onPageEntered(() => {
           if (!disposed) preloadTextures();
         })
       : () => {};
@@ -423,7 +431,7 @@ export default function ManifestoMonitor() {
       }
     }
 
-    startAnimating();
+    // (drawing starts once the section is on screen: visibilityObserver below)
 
     // tracked on window and gated on the container's own geometry, rather
     // than container.addEventListener("pointermove"/"pointerleave") - the
@@ -641,6 +649,9 @@ export default function ManifestoMonitor() {
       envTexture.dispose();
       pmremGenerator.dispose();
       renderer.dispose();
+      // release the context now, not whenever it is garbage collected: one
+      // piled up per visit, and browsers drop the oldest beyond a limit
+      renderer.forceContextLoss();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
@@ -652,11 +663,26 @@ export default function ManifestoMonitor() {
     const listEl = listRef.current;
     if (!container || !listEl) return undefined;
     let teardown = null;
-    const cancelIdle = whenIdle(() => {
-      teardown = initMonitor(container, listEl);
-    });
+    // building it (its environment map above all) holds the main thread for
+    // most of a second: not while the entry loader or a page transition is
+    // still opening, and then only once the browser is idle
+    // (each step may run at once, synchronously: `stops` collects every cancel)
+    const stops = [];
+    stops.push(
+      onPageEntered(() =>
+        stops.push(
+          whenNoTransition(() =>
+            stops.push(
+              whenIdle(() => {
+                teardown = initMonitor(container, listEl);
+              }),
+            ),
+          ),
+        ),
+      ),
+    );
     return () => {
-      cancelIdle();
+      stops.forEach((stop) => stop());
       teardown?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

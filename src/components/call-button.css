@@ -1,0 +1,32 @@
+/* -- the call capsule (CallButton.jsx) ----------------------------------------
+   The site's glass button stood on end, in the page's right margin so it keeps off
+   the content. Its glass is fuller than the others': it passes over the light
+   pages, the dark ones and the 3D scene, and has to be read on all of them.
+   Stacked just under the WhatsApp button (whatsapp-button.css). */
+.call-button.btn-glass {
+  --call-width: 1.9rem;
+  --btn-glass-base: rgba(206, 207, 201, 0.78);
+
+  position: fixed;
+  top: 50%;
+  right: calc(0.25rem + env(safe-area-inset-right, 0px));
+  z-index: 39;
+  width: var(--call-width);
+  height: max-content;
+  min-height: 0;
+  padding: 1.1rem 0;
+  writing-mode: vertical-rl;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  translate: 0 -50%;
+}
+
+@media (max-width: 640px) {
+  .call-button.btn-glass {
+    --call-width: 1.75rem;
+    padding: 0.9rem 0;
+    font-size: 0.8rem;
+  }
+}

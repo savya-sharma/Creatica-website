@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { pacedReveal } from "@/lib/revealPacing";
 import { SplitText } from "gsap/SplitText";
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
@@ -55,14 +56,13 @@ export default function PricingReveal() {
               duration: 0.9,
               ease: "power3.out",
               stagger: 0.05,
-              scrollTrigger: {
+              scrollTrigger: pacedReveal({
                 trigger: block,
                 start: START,
-                once: true,
                 onEnter: () => {
                   hasPlayed = true;
                 },
-              },
+              }),
             });
           },
         });
@@ -79,7 +79,7 @@ export default function PricingReveal() {
             delay: 0.15,
             ease: "power3.out",
             stagger: 0.06,
-            scrollTrigger: { trigger: block, start: START, once: true },
+            scrollTrigger: pacedReveal({ trigger: block, start: START }),
           });
         });
       }

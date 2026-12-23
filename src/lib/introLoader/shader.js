@@ -1,56 +1,48 @@
-// The intro's shader: fluid marble - dark charcoal regions, flowing silver
-// bands of very fine striations, and a few thin amber seams - running behind
-// the dial for the whole countdown, then dissolving centre-out into the hero.
+// The entry loader's shader: the loader's own surface, and the way it gives
+// way. In units of half the screen's shorter side, from the exact centre:
 //
-//   stream  a domain-warped stream function (two warp stages: folds and
-//           pinches). Its dense isolines are the striations, so the fine
-//           lines always run along the flow, through every bend.
-//   mask    a broad warped field: silver where it is high, charcoal where low.
-//           Amber seams sit on a narrow band where it crosses its threshold,
-//           only where a coverage noise allows.
-//   grain   a fine grain fixed to the screen, for an analog finish.
+//   at rest      a dark, quiet atmosphere in the scene's violets: a deep
+//                gradient, a slow energy field of warped noise, a soft glow
+//                behind the button at the centre, motes drifting at three
+//                depths, and a fine grain (atmosphere(), below)
+//   uGather      the surface starts to move at its centre: it swells and folds
+//                like a liquid skin, drawn only by the light on its slopes
+//   uOpen        it tears open there, and the tear spreads outward past the
+//                corners. The edge is bent by noise at three scales, so it runs
+//                ahead in places and lags in others; the surface just outside it
+//                is still folding, and the edge itself is soft with light.
+//                Inside there is nothing: the page itself
 //
-//   uEmerge   0..1  plain overlay colour -> the marble (a soft fade-in)
-//   uProgress 0..1  the dissolve: the hero shows through, centre first, the
-//                   boundary following the same field
+// uFill 1 runs it the other way round: the surface inside the edge, spreading
+// from uCenter over the page. The page transition (lib/pageTransition) draws
+// it that way with uAtmos 0: one flat colour, lit by the folds as it moves.
+//
+// The canvas is premultiplied: light without alpha is added to the page.
 
 export const vertexShader = /* glsl */ `
-  varying vec2 vUv;
   void main() {
-    vUv = uv;
     gl_Position = vec4(position.xy, 0.0, 1.0);
   }
 `;
 
 export const fragmentShader = /* glsl */ `
   precision highp float;
-  uniform float uEmerge;
-  uniform float uProgress;
-  uniform float uTime;            // seconds since the loader appeared
-  uniform float uAspect;          // width / height
-  uniform float uPixelRatio;
-  uniform vec3 uColor;            // overlay colour it fades in from
-  uniform vec3 uDark;             // charcoal / black
-  uniform vec3 uSilver;           // silver-grey to off-white
-  uniform vec3 uAccent;           // muted amber
-  uniform float uDarkness;        // share of the screen that stays dark (0..1)
-  uniform float uContrast;        // sharpness of the dark/silver boundaries
-  uniform float uScale;           // main flow-field scale (higher = smaller forms)
-  uniform float uWarp;            // domain-warp intensity
-  uniform float uStriations;      // striation density (lines per unit of the field)
-  uniform float uStriationWidth;  // striation line thickness (0..1 of the spacing)
-  uniform float uStriationContrast;
-  uniform float uFlowSpeed;       // overall speed
-  uniform float uDeform;          // large-scale deformation
-  uniform float uDetail;          // fine-detail intensity (spacing/brightness variation)
-  uniform float uAccentIntensity;
-  uniform float uAccentCoverage;  // share of the boundaries that get a seam (0..1)
-  uniform float uAccentWidth;     // seam width, in field units
-  uniform float uGrain;           // grain intensity
-  uniform float uGrainScale;      // grain size, in CSS pixels
-  uniform float uRevealSoftness;  // dissolve edge softness, in field units
-  uniform float uSeed;
-  varying vec2 vUv;
+  uniform vec2 uSize;       // drawn pixels
+  uniform float uTime;
+  uniform float uGather;    // 0 flat .. 1 folding at the centre
+  uniform float uOpen;      // 0 closed .. 1 open past the corners
+  uniform vec2 uCenter;     // where it starts, from the middle of the screen
+  uniform float uFill;      // 1: the surface spreads, instead of the opening
+  uniform vec3 uColor;      // the atmosphere's heart (round the centre)
+  uniform vec3 uDeep;       // ... and its far edges
+  uniform vec3 uMist;       // the energy field's tint
+  uniform float uAtmos;     // 1: the loader's atmosphere; 0: flat uColor (page transition)
+  uniform vec3 uLight;
+  uniform vec3 uHot;
+  uniform float uRoughness;
+  uniform float uFolds;
+  uniform float uBorder;
+  uniform float uGlow;
 
   // 2D simplex noise (Ashima Arts / Stefan Gustavson, MIT), -1..1
   vec3 permute(vec3 x) { return mod(((x * 34.0) + 1.0) * x, 289.0); }
@@ -76,102 +68,107 @@ export const fragmentShader = /* glsl */ `
     g.yz = a0.yz * x12.xz + h.yz * x12.yw;
     return 130.0 * dot(m, g);
   }
-
-  const mat2 OCT = mat2(0.8, 0.6, -0.6, 0.8);
-  float fbm2(vec2 p) { return snoise(p) * 0.66 + snoise(OCT * p * 2.03 + 3.7) * 0.34; }
-  float fbm3(vec2 p) {
-    float s = 0.5 * snoise(p);
-    p = OCT * p * 2.03;
-    s += 0.25 * snoise(p);
-    p = OCT * p * 2.03;
-    s += 0.125 * snoise(p);
-    return s / 0.875;
+  float hash(vec2 p) {
+    vec3 q = fract(vec3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
   }
 
-  float hash(vec2 p) {
-    p = fract(p * vec2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return fract(p.x * p.y);
+  // the loader's surface: slow, dark and quiet, there to hold the button up
+  vec3 atmosphere(vec2 p, float t) {
+    if (uAtmos < 0.5) return uColor;
+    float r = length(p);
+    vec3 col = mix(uColor, uDeep, smoothstep(0.1, 1.9, r));
+    // the energy field: noise warped by slower noise, drifting
+    vec2 q = p * 0.6;
+    vec2 warp = vec2(snoise(q + vec2(t * 0.05, -t * 0.04)), snoise(q + vec2(5.2, 1.3) - t * 0.045));
+    float field = snoise(q * 1.3 + warp * 0.9 + vec2(-t * 0.03, t * 0.02)) * 0.5 + 0.5;
+    col += uMist * smoothstep(0.35, 0.95, field) * 0.11 * (1.0 - 0.6 * smoothstep(0.4, 2.0, r));
+    // a soft glow behind the button
+    col += uLight * 0.15 * exp(-r * r * 2.4);
+    // motes at three depths: the nearer, the larger, brighter and quicker
+    for (int i = 0; i < 3; i++) {
+      float d = float(i);
+      float scale = 7.0 + d * 6.0;
+      vec2 g = p * scale + vec2(t * 0.012, t * 0.035) * (1.6 - d * 0.4) * scale + d * 17.0;
+      vec2 cell = floor(g);
+      float h = hash(cell + d * 31.0);
+      if (h > 0.86) {
+        vec2 at = vec2(hash(cell + 3.1), hash(cell + 7.7)) - 0.5;
+        float size = 0.05 + 0.04 * hash(cell + 1.9);
+        float glint = 0.55 + 0.45 * sin(t * (0.6 + h) * 1.5 + h * 40.0);
+        col += uHot * smoothstep(size, 0.0, length(fract(g) - 0.5 - at * 0.6)) * glint * (0.32 - d * 0.08);
+      }
+    }
+    // a fine grain, so it never looks digitally flat
+    col += (hash(gl_FragCoord.xy + fract(t * 7.0) * 113.0) - 0.5) * 0.022;
+    return col;
   }
 
   void main() {
-    vec2 uv = (vUv - 0.5) * vec2(uAspect, 1.0);
+    float unit = min(uSize.x, uSize.y);
+    vec2 p = (gl_FragCoord.xy * 2.0 - uSize) / unit - uCenter;
+    if (uGather <= 0.0) {
+      gl_FragColor = vec4(atmosphere(p, uTime), 1.0);
+      return;
+    }
+    float corner = length(uSize / unit + abs(uCenter));
+    float settle = 1.0 - uFill * smoothstep(0.75, 1.0, uOpen);
 
-    // dissolve sweep (see the end); the field term of its level is at most
-    // 0.4, so where even its maximum is behind the sweep the pixel is
-    // already fully revealed - skip all the noise. (Neighbours that do run on
-    // take no derivative that matters here: their alpha is 0 too.)
-    float r = length(uv) / length(vec2(uAspect, 1.0) * 0.5);
-    float s = uRevealSoftness;
-    float sweep = uProgress * (1.0 + 2.0 * s) - s;
-    if (uProgress >= 1.0 || r * 0.6 + 0.4 < sweep - s - 0.01) {
+    // the whole picture is bent before anything is measured in it (all but the
+    // very centre, where it begins)
+    vec2 flow = vec2(uTime * 0.12, -uTime * 0.09);
+    float swell = snoise(p * 0.8 + flow);
+    float cross = snoise(p * 0.8 + vec2(7.3, 2.1) - flow);
+    float grown = smoothstep(0.0, 0.9, uOpen * corner);
+    vec2 bent = p + vec2(swell, cross) * uRoughness * (0.12 + 0.55 * grown) * smoothstep(0.0, 0.7, length(p));
+    float away = length(bent);
+    float fold = snoise(bent * 1.9 - flow * 1.7);
+    float torn = snoise(bent * 5.5 + flow * 3.0 + fold * 0.5);
+
+    // from the tear's edge: outside it, the surface; below 0, open
+    float rough = uRoughness * (0.25 + 0.75 * grown);
+    float reach = uOpen * (corner + uRoughness * 1.35 + uGlow * 2.0) - rough * 0.5 * (1.0 - smoothstep(0.0, 0.12, uOpen));
+    float edge = away - reach + rough * (fold * 0.5 + torn * 0.13);
+    if (uFill > 0.5) edge = -edge;
+    if (edge < -uGlow * 5.0) {
       gl_FragColor = vec4(0.0);
       return;
     }
+    float outside = max(edge, 0.0);
+    float inside = max(-edge, 0.0);
+    float shown = smoothstep(-0.008, 0.008, edge) * mix(1.0, smoothstep(0.0, 0.02, uOpen), uFill);
 
-    vec2 p = uv * uScale + vec2(uSeed * 1.37, uSeed * 2.71);
-    float t = uTime * uFlowSpeed;
+    // the surface's height: folds that die away from the edge, and a lip
+    // rolled up along it; its slopes, by the neighbouring pixels
+    float near = exp(-outside / (0.32 + 0.35 * grown)) * uGather * settle;
+    float height = near * uFolds * (fold * 0.55 + swell * 0.7 + torn * 0.1
+      + 0.45 * sin(outside * 11.0 - uTime * 2.4 + swell * 3.0));
+    height += uFolds * 0.9 * uGather * settle * exp(-outside * outside / (uBorder * uBorder * 6.0));
+    vec2 slope = vec2(dFdx(height), dFdy(height)) * unit * 0.5;
+    vec3 normal = normalize(vec3(-slope, 1.0));
+    vec3 sun = normalize(vec3(-0.45, 0.65, 0.75));
+    float lit = dot(normal, sun) - sun.z; // 0 where it lies flat
 
-    // two warp stages, each evolving along its own path: folds and pinches
-    // that stretch and compress over time rather than sliding as one image
-    vec2 q = vec2(fbm2(p + vec2(0.0, t * 0.5)), fbm2(p + vec2(5.2, 1.3) - vec2(t * 0.4, 0.0)));
-    vec2 w = vec2(fbm2(p + uWarp * q + vec2(1.7, 9.2) + vec2(t, -t * 0.6) * uDeform * 0.3),
-                  fbm2(p + uWarp * q + vec2(8.3, 2.8) + vec2(-t * 0.5, t) * uDeform * 0.25));
-    vec2 wp = p + uWarp * w;
-
-    // the stream function: its isolines are the flow lines. A dominant
-    // directional component (the marble technique) makes them long strands
-    // that the warp folds and pinches, rather than closed loops
-    float psi = dot(wp, vec2(0.28, 0.96)) * 0.75 + fbm2(wp * 0.8) * 0.25;
-
-    // silver / dark: a broad field over the same warp
-    float mf = 0.5 + 0.5 * fbm2(wp * 0.55 + q * 0.6 + vec2(3.3, 7.1));
-    float k = 0.06 + 0.25 * (1.0 - uContrast);
-    float bright = smoothstep(uDarkness - k, uDarkness + k, mf);
-
-    // striations: dense isolines of psi, their spacing and strength varied
-    // by a slow noise so they never read as a regular grid
-    float vary = snoise(wp * 1.7 + 11.0);
-    float v = psi * uStriations * (1.0 + 0.18 * uDetail * vary);
-    float dv = fwidth(v);
-    float d = abs(fract(v) - 0.5) * 2.0;                // 0 between lines .. 1 on a line
-    float wdt = clamp(uStriationWidth + 0.1 * uDetail * vary, 0.05, 0.95);
-    float stria = smoothstep(1.0 - wdt - dv, 1.0 - wdt + dv, d);
-    // fade where the lines would crowd below a pixel (no shimmer, just tone)
-    stria = mix(stria, wdt, smoothstep(0.35, 0.7, dv));
-    float strand = 0.65 + 0.35 * snoise(vec2(psi * 40.0, 0.0) + wp * 0.4) * uDetail;
-
-    // tone: charcoal lows; silver bands built from the striations
-    float core = smoothstep(uDarkness, uDarkness + 0.35, mf);           // brighter toward a band's core
-    float shade = bright * mix(1.0 - uStriationContrast, 1.0, stria) * strand * (0.72 + 0.4 * core);
-    shade += (1.0 - bright) * stria * 0.06 * uStriationContrast; // faint lines in the dark
-    vec3 col = mix(uDark, uSilver, clamp(shade, 0.0, 1.0));
-
-    // amber seams: a thin band where the silver/dark field crosses its
-    // threshold, only on some stretches of it
-    // thin where the field is steep, a touch wider where it is flat - irregular
-    float seamOff = mf - (uDarkness - k * 0.6);
-    float fw = fwidth(mf);
-    float seam = 1.0 - smoothstep(uAccentWidth, uAccentWidth + fw, abs(seamOff));
-    // the two seam noises only where there is a seam (a thin band)
-    if (seam > 0.0) {
-      float cover = smoothstep(1.0 - uAccentCoverage, 1.0 - uAccentCoverage + 0.12, 0.5 + 0.5 * snoise(wp * 0.7 + 21.0));
-      float jag = 0.6 + 0.4 * snoise(wp * 9.0 + t);
-      col = mix(col, uAccent, clamp(seam * cover * jag * uAccentIntensity, 0.0, 1.0));
+    vec3 col = atmosphere(p, uTime) * (1.0 + lit * 0.75);
+    if (uAtmos > 0.5) {
+      col = mix(col, uLight * 0.45 + col * 0.35, clamp(-lit * 0.5, 0.0, 0.16)); // (the shaded sides, tinted - faintly: on the dark surface the folds are felt more than seen)
+      col += (uHot - col) * clamp(lit * 0.3, 0.0, 0.3);
+    } else {
+      col = mix(col, uLight * 0.75 + col * 0.35, clamp(-lit * 0.8, 0.0, 0.45)); // (the shaded sides, tinted)
+      col += (uHot - col) * clamp(lit * 0.6, 0.0, 0.8);
     }
 
-    // grain: fine and fixed to the screen, like paper - texture, never static
-    vec2 gp = gl_FragCoord.xy / (uGrainScale * uPixelRatio);
-    float grain = hash(floor(gp)) - 0.5;
-    col += grain * uGrain * (0.5 + 0.5 * shade);
-
-    col = mix(uColor, clamp(col, 0.0, 1.0), uEmerge);
-
-    // dissolve: centre first, the boundary following the same field
-    float level = r * 0.6 + clamp(mf, 0.0, 1.0) * 0.4; // mf is bounded, psi is not
-    float alpha = smoothstep(sweep - s, sweep + s, level);
-    alpha = mix(1.0, alpha, smoothstep(0.0, 0.01, uProgress)) * (1.0 - smoothstep(0.985, 1.0, uProgress));
-
-    gl_FragColor = vec4(col * alpha, alpha);
+    // the edge: soft light, white at the tear and tinted away from it, uneven
+    // along it, falling a little way onto the page as well
+    float open = smoothstep(0.0, 0.02, uOpen) * settle;
+    float along = 0.8 + 0.2 * fold;
+    float heart = exp(-edge * edge / (uBorder * uBorder)) * along * open;
+    float ahead = exp(-outside / uGlow) * along * open;
+    col = mix(col, uLight, clamp(ahead * 0.8, 0.0, 1.0)); // (tinted, or white would not show on the light surface)
+    col = mix(col, uHot, clamp(heart * 1.6 + ahead * ahead * 0.35, 0.0, 1.0));
+    col += (hash(gl_FragCoord.xy) - 0.5) / 255.0 * uGather;
+    vec3 spill = (uHot * heart * 1.3 + uHot * exp(-inside / (uBorder * 2.2)) * 0.45 + uLight * exp(-inside / (uGlow * 0.9)) * 0.85 * along) * open;
+    gl_FragColor = vec4(mix(spill, col, shown), max(shown, clamp(heart, 0.0, 1.0) * 0.8));
   }
 `;

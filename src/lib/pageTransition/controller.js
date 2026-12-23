@@ -1,27 +1,30 @@
 import * as THREE from "three";
 import gsap from "gsap";
-import { vertexShader, fragmentShader } from "./shader";
+import { vertexShader, fragmentShader } from "@/lib/introLoader/shader";
 import { whenIdle } from "@/lib/whenIdle";
 import { renderPixelRatio, FrameWatch } from "@/lib/renderQuality";
 
-// Draws the organic blob transition: one fixed full-screen canvas, hidden
-// (and not rendering) while idle.
+// Draws the page transition: one fixed full-screen canvas, hidden (and not
+// rendering) while idle.
 //
-//   cover()      organic blobs grow from set points until the screen is covered
-//   reveal()     it opens from the centre back out past the borders
-//   setCovered() jump straight to full cover (browser back/forward)
+//   cover(from)  the surface spreads from a point until the screen is covered
+//   reveal()     it opens from where the cover started, back out past the borders
+//   setCovered() jump straight to full cover (browser back/forward; the
+//                reveal then opens from the centre)
 //   interrupt()  stop the running phase where it is (its promise resolves)
 //
 // cover() called mid-reveal closes the opening back up from where it is
 // instead of jumping, so rapid navigation never flickers.
 //
-// One layer from cover to reveal: the shader clock only runs while frames
-// are drawn, so the reveal starts from exactly the mask the cover ended on
-// (the wait for the new page doesn't reshape it). Resolution is adaptive
+// onProgress(value) hears how far the running phase has come, every frame: 0..1
+// covered, or while `revealing` 0..1 open.
+//
+// The surface is flat once it covers, so the wait for the new page is still and
+// the reveal starts from the same picture. Resolution is adaptive
 // (lib/renderQuality.js) and only ever changes between transitions. A lost
 // WebGL context (iOS memory pressure) degrades to plain navigation: every
 // phase completes at once, with nothing drawn, until the context returns.
-export class BlobTransition {
+export class SurfaceTransition {
   constructor(config) {
     this.config = config;
     this.canvas = document.createElement("canvas");
@@ -38,28 +41,24 @@ export class BlobTransition {
 
     const color = (hex) => new THREE.Color(hex).convertLinearToSRGB();
     this.uniforms = {
-      uProgress: { value: 0 },
-      uInvert: { value: 0 },
-      uNoise: { value: this.fallbackNoise() },
-      uNoiseIntensity: { value: config.noiseIntensity },
-      uNoiseScale: { value: config.noiseScale },
-      uEdgeSoftness: { value: config.edgeSoftness },
-      uMoveSpeed: { value: config.moveSpeed },
-      uNoiseSmoothing: { value: config.noiseSmoothing },
-      uAspect: { value: 1 },
+      uSize: { value: new THREE.Vector2(1, 1) },
       uTime: { value: 0 },
+      uGather: { value: 1 },
+      uOpen: { value: 0 },
+      uCenter: { value: new THREE.Vector2(0, 0) },
+      uFill: { value: 1 }, // 1 covering, 0 opening
       uColor: { value: color(config.color) },
-      uColor2: { value: color(config.color2) },
-      uTwoTone: { value: config.twoTone },
-      uRimColor: { value: color(config.rimColor) },
-      uGrain: { value: config.grain },
-      uGrainScale: { value: config.grainScale },
-      uGrainSpeed: { value: config.grainSpeed },
-      uGrainWidth: { value: config.grainWidth },
-      uPixelRatio: { value: this.renderer.getPixelRatio() },
-      uPoints: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
-      uPointCount: { value: Math.min(8, config.coverPoints.length) },
-      uCoverReach: { value: config.coverReach },
+      // the loader's atmosphere, fading from the surface colour at its heart
+      // to black at the edges (uAtmos 0 would draw the flat surface instead)
+      uDeep: { value: new THREE.Color(0, 0, 0) },
+      uMist: { value: new THREE.Color(0, 0, 0) },
+      uAtmos: { value: 1 },
+      uLight: { value: color(config.lightColor) },
+      uHot: { value: color(config.hotColor) },
+      uRoughness: { value: config.roughness },
+      uFolds: { value: config.folds },
+      uBorder: { value: config.borderWidth },
+      uGlow: { value: config.borderGlow },
     };
     this.mesh = new THREE.Mesh(
       new THREE.PlaneGeometry(2, 2),
@@ -67,22 +66,6 @@ export class BlobTransition {
     );
     this.mesh.frustumCulled = false;
     this.scene.add(this.mesh);
-
-    new THREE.TextureLoader().load(
-      config.noiseTexture,
-      (texture) => {
-        if (this.disposed) return texture.dispose();
-        // mirrored, not plain repeat: any image then tiles without a seam,
-        // seamless or not, so the texture stays freely replaceable
-        texture.wrapS = texture.wrapT = THREE.MirroredRepeatWrapping;
-        this.uniforms.uNoise.value.dispose();
-        this.uniforms.uNoise.value = texture;
-        // upload it now, not in the first frame of a transition
-        this.renderer.initTexture(texture);
-      },
-      undefined,
-      () => {}, // keep the generated fallback
-    );
 
     this.tween = null;
     this.resolveTween = null;
@@ -98,7 +81,6 @@ export class BlobTransition {
     };
     this.onRestored = () => {
       this.lost = false;
-      this.uniforms.uNoise.value.needsUpdate = true; // re-upload
     };
     this.canvas.addEventListener("webglcontextlost", this.onLost);
     this.canvas.addEventListener("webglcontextrestored", this.onRestored);
@@ -116,27 +98,6 @@ export class BlobTransition {
     this.cancelWarm = whenIdle(() => {
       if (!this.disposed) this.renderer.compile(this.scene, this.camera);
     });
-
-    if (typeof config.progress === "number") {
-      this.uniforms.uProgress.value = config.progress;
-      this.show(true);
-      this.render();
-    }
-  }
-
-  // a stand-in noise until (or if never) the texture loads
-  fallbackNoise() {
-    const size = 64;
-    const data = new Uint8Array(size * size * 4);
-    for (let i = 0; i < size * size; i++) {
-      const v = Math.floor(Math.random() * 256);
-      data.set([v, v, v, 255], i * 4);
-    }
-    const texture = new THREE.DataTexture(data, size, size);
-    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.magFilter = THREE.LinearFilter;
-    texture.needsUpdate = true;
-    return texture;
   }
 
   resize() {
@@ -147,30 +108,30 @@ export class BlobTransition {
     if (!this.visible) this.ratio = renderPixelRatio();
     this.renderer.setPixelRatio(this.ratio);
     this.renderer.setSize(w, h, false);
-    this.uniforms.uAspect.value = w / h;
-    this.applyPoints(w / h);
-    this.uniforms.uPixelRatio.value = this.ratio;
+    this.renderer.getDrawingBufferSize(this.uniforms.uSize.value);
     // a running tween renders on its own next frame
     if (this.visible && !this.tween) this.render();
   }
 
-  // the cover's blob points, from screen fractions (0..1 from the top-left)
-  // to the shader's centred, screen-height units
-  applyPoints(aspect) {
-    this.config.coverPoints.slice(0, 8).forEach((pt, i) => {
-      this.uniforms.uPoints.value[i].set((pt.x - 0.5) * aspect, 0.5 - pt.y, pt.delay ?? 0, pt.size ?? 1);
-    });
+  // where the surface spreads from: a point in the window, or its middle.
+  // Remembered, so the reveal opens from the same place.
+  setCenter(from) {
+    this.origin = from || null;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const unit = Math.min(w, h);
+    if (from) this.uniforms.uCenter.value.set((from.x * 2 - w) / unit, (h - from.y * 2) / unit);
+    else this.uniforms.uCenter.value.set(0, 0);
   }
 
   // the cover's colours - an active festival's theme or the defaults
   // (PageTransition.jsx re-applies them whenever the festival changes)
-  setColors({ color, color2, twoTone, rimColor }) {
+  setColors({ color, lightColor, hotColor }) {
     const u = this.uniforms;
     const srgb = (hex) => new THREE.Color(hex).convertLinearToSRGB();
     u.uColor.value.copy(srgb(color));
-    u.uColor2.value.copy(srgb(color2));
-    u.uTwoTone.value = twoTone;
-    u.uRimColor.value.copy(srgb(rimColor));
+    u.uLight.value.copy(srgb(lightColor));
+    u.uHot.value.copy(srgb(hotColor));
     if (this.visible && !this.tween) this.render();
   }
 
@@ -195,11 +156,14 @@ export class BlobTransition {
       if (this.watch.sample(now)) this.needsRatio = true;
     }
     this.lastFrame = now;
-    this.uniforms.uTime.value = this.clock / 1000;
+    const u = this.uniforms;
+    u.uTime.value = this.clock / 1000;
+    // opening: flat at first, folding as it gives way
+    u.uGather.value = u.uFill.value === 1 ? 1 : Math.min(1, u.uOpen.value * 10);
     this.renderer.render(this.scene, this.camera);
   }
 
-  // tweens uProgress, rendering each frame; resolves when done or interrupted.
+  // tweens uOpen, rendering each frame; resolves when done or interrupted.
   // The tween is advanced by frame time capped at ~1/30s, not by the wall
   // clock: when the incoming page blocks the main thread (building its WebGL
   // scenes), the animation slows for that moment instead of jumping - a
@@ -210,7 +174,7 @@ export class BlobTransition {
     this.lastFrame = 0;
     this.watch.reset();
     if (this.lost) {
-      this.uniforms.uProgress.value = to;
+      this.uniforms.uOpen.value = to;
       return Promise.resolve();
     }
     return new Promise((resolve) => {
@@ -222,18 +186,23 @@ export class BlobTransition {
         this.resolveTween = null;
         resolve();
       };
-      this.tween = gsap.to(this.uniforms.uProgress, {
+      this.tween = gsap.to(this.uniforms.uOpen, {
         value: to,
         duration,
         ease,
         paused: true,
-        onUpdate: () => this.render(),
+        onUpdate: () => {
+          this.onProgress?.(this.uniforms.uOpen.value);
+          this.render();
+        },
         onComplete: finish,
       });
       let elapsed = 0;
       this.step = (time, deltaMs) => {
         elapsed += Math.min(deltaMs, 34) / 1000;
-        this.tween?.time(Math.min(elapsed, duration));
+        // not capped at `duration`: GSAP rounds its own, and a hair short of that
+        // the tween would never complete
+        this.tween?.time(elapsed);
       };
       gsap.ticker.add(this.step);
     });
@@ -251,15 +220,15 @@ export class BlobTransition {
   }
 
   get revealing() {
-    return this.visible && this.uniforms.uInvert.value === 1;
+    return this.visible && this.uniforms.uFill.value === 0;
   }
 
   get covered() {
     const u = this.uniforms;
-    return (this.visible || this.lost) && u.uInvert.value === 0 && u.uProgress.value >= 1;
+    return (this.visible || this.lost) && u.uFill.value === 1 && u.uOpen.value >= 1;
   }
 
-  async cover() {
+  async cover(from) {
     const u = this.uniforms;
     const { coverDuration, coverEase } = this.config;
     if (!this.visible && this.needsRatio) {
@@ -269,28 +238,30 @@ export class BlobTransition {
     this.show(!this.lost);
     this.setBlocking(true);
     if (this.covered) return;
-    if (u.uInvert.value === 1 && u.uProgress.value > 0) {
+    if (u.uFill.value === 0 && u.uOpen.value > 0) {
       // mid-reveal: close the opening back up from where it is
-      const left = u.uProgress.value;
+      const left = u.uOpen.value;
       await this.animate(0, coverDuration * left, "power2.inOut");
-      if (u.uProgress.value > 0) return; // interrupted
-      u.uInvert.value = 0;
-      u.uProgress.value = 1;
+      if (u.uOpen.value > 0) return; // interrupted
+      u.uFill.value = 1;
+      u.uOpen.value = 1;
       this.render();
       return;
     }
-    if (u.uInvert.value === 1 || u.uProgress.value === 0) {
-      u.uInvert.value = 0;
-      u.uProgress.value = 0;
+    if (u.uFill.value === 0 || u.uOpen.value === 0) {
+      u.uFill.value = 1;
+      u.uOpen.value = 0;
+      this.setCenter(from);
     }
-    await this.animate(1, coverDuration * (1 - u.uProgress.value), coverEase);
+    await this.animate(1, coverDuration * (1 - u.uOpen.value), coverEase);
   }
 
   setCovered() {
     this.interrupt();
     const u = this.uniforms;
-    u.uInvert.value = 0;
-    u.uProgress.value = 1;
+    this.setCenter(null);
+    u.uFill.value = 1;
+    u.uOpen.value = 1;
     this.show(!this.lost);
     this.setBlocking(true);
     this.render();
@@ -300,13 +271,15 @@ export class BlobTransition {
     const u = this.uniforms;
     const { revealDuration, revealEase } = this.config;
     this.setBlocking(false);
-    u.uInvert.value = 1;
-    u.uProgress.value = 0;
+    u.uFill.value = 0;
+    u.uOpen.value = 0;
+    // opens where the cover began (the link or menu item clicked), not the middle
+    this.setCenter(this.origin);
     await this.animate(1, revealDuration, revealEase);
-    if (u.uInvert.value === 1 && u.uProgress.value >= 1) {
+    if (u.uFill.value === 0 && u.uOpen.value >= 1) {
       this.show(false);
-      u.uInvert.value = 0;
-      u.uProgress.value = 0;
+      u.uFill.value = 1;
+      u.uOpen.value = 0;
     }
   }
 
@@ -318,7 +291,6 @@ export class BlobTransition {
     window.removeEventListener("resize", this.onResize);
     this.canvas.removeEventListener("webglcontextlost", this.onLost);
     this.canvas.removeEventListener("webglcontextrestored", this.onRestored);
-    this.uniforms.uNoise.value.dispose();
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
     this.renderer.dispose();

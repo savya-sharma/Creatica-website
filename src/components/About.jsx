@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { pacedReveal } from "@/lib/revealPacing";
 import { SplitText } from "gsap/SplitText";
 import AboutPeopleSlider from "@/components/AboutPeopleSlider";
 // import Profilegallery from "@/components/Profilegaller";
@@ -79,14 +80,13 @@ export default function About() {
             duration: 1,
             ease: "power3.out",
             stagger: 0.05,
-            scrollTrigger: {
+            scrollTrigger: pacedReveal({
               trigger,
               start: "top 75%",
-              once: true,
               onEnter: () => {
                 hasPlayed = true;
               },
-            },
+            }),
           });
         },
       });

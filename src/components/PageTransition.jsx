@@ -5,14 +5,20 @@ import { usePathname, useRouter } from "next/navigation";
 import { TRANSITION_CONFIG } from "@/lib/pageTransition/config";
 import { withFestival } from "@/festivals/theme";
 import { onFestivalChange } from "@/festivals/useFestival";
-import { BlobTransition } from "@/lib/pageTransition/controller";
+import { SurfaceTransition } from "@/lib/pageTransition/controller";
+import { PageMotion } from "@/lib/pageTransition/pageMotion";
+import { lowerCurtain, raiseCurtain, setTransitioning } from "@/lib/pageCurtain";
+import { heroReady } from "@/lib/introLoader/readiness";
+import { introOpening } from "@/lib/preloader";
 
-// Organic page transition for in-site navigation (root layout):
+// Page transition for in-site navigation (root layout), the entry loader's surface:
 //
-//   click a same-site link -> organic blobs grow from set points on the
-//   screen and merge -> fully covered -> navigate -> wait until the new route
-//   has rendered and its fonts and on-screen images are ready -> it opens
-//   from the centre back out to the borders.
+//   click a same-site link -> the surface spreads from it -> fully covered ->
+//   navigate -> wait until the new route has rendered and its fonts and
+//   on-screen images are ready -> it tears open from the same point.
+//
+// The pages move with it (lib/pageTransition/pageMotion.js), and the new page's own
+// entrances start once it is opening (lib/pageCurtain.js).
 //
 // Links keep working as before: a capturing click listener only calls
 // preventDefault(), which next/link respects (it skips its own navigation)
@@ -30,8 +36,6 @@ const frames = (n) =>
     requestAnimationFrame(step);
   });
 
-// the incoming page is ready: committed and painted, web fonts in, and the
-// images it shows on screen decoded (each capped by readyTimeoutMs)
 // the incoming page has finished its start-up burst (building WebGL scenes,
 // compiling shaders): a few smooth frames in a row, or maxMs at most
 function settled(maxMs) {
@@ -49,6 +53,8 @@ function settled(maxMs) {
   });
 }
 
+// the incoming page is ready: committed and painted, web fonts in, the images it
+// shows on screen decoded, and the home scene drawn (capped by readyTimeoutMs)
 async function pageReady(config) {
   await frames(2);
   const onScreen = Array.from(document.images).filter((img) => {
@@ -57,7 +63,7 @@ async function pageReady(config) {
     return r.bottom > 0 && r.top < window.innerHeight && r.width > 0;
   });
   await Promise.race([
-    Promise.all([document.fonts?.ready, ...onScreen.map((img) => img.decode().catch(() => {}))]),
+    Promise.all([document.fonts?.ready, heroReady(), ...onScreen.map((img) => img.decode().catch(() => {}))]),
     wait(config.readyTimeoutMs),
   ]);
   await frames(1);
@@ -84,10 +90,31 @@ export default function PageTransition() {
 
     let ctrl;
     try {
-      ctrl = new BlobTransition(config);
+      ctrl = new SurfaceTransition(config);
     } catch {
       return undefined; // no WebGL: plain navigation
     }
+    const motion = new PageMotion(config.pageScale);
+    ctrl.onProgress = (value) => {
+      if (!ctrl.revealing) {
+        motion.leave(value);
+        return;
+      }
+      motion.enter(value);
+      if (value >= config.entranceAt) raiseCurtain();
+    };
+    // completely hidden: the page can change, and is made ready at its own size
+    const hidePage = () => {
+      motion.release();
+      lowerCurtain();
+    };
+    // completely shown, whichever way it got there
+    const showPage = () => {
+      motion.release();
+      introOpening.value = 1;
+      raiseCurtain();
+    };
+
     // development only: lets the transition be inspected from the console
     if (process.env.NODE_ENV !== "production") window.__pageTransition = ctrl;
 
@@ -126,9 +153,12 @@ export default function PageTransition() {
 
     async function run() {
       state.running = true;
+      setTransitioning(true);
       while (state.next && !disposed) {
         if (!state.next.pop) {
-          await ctrl.cover();
+          // (called back mid-reveal, the new page is still held)
+          if (!ctrl.visible) motion.take();
+          await ctrl.cover(state.next.from);
           if (disposed) return;
           // never navigate under a partial cover
           if (!ctrl.covered) continue;
@@ -137,6 +167,7 @@ export default function PageTransition() {
         state.next = null;
         const coveredAt = performance.now();
 
+        hidePage();
         if (!target.pop) router.push(target.href);
         // the route has committed (or a newer request has come in)
         await until(() => normalize(state.pathname) === target.path || !!state.next, config.maxWaitMs);
@@ -149,13 +180,21 @@ export default function PageTransition() {
         await wait(Math.max(0, config.minCoverMs - (performance.now() - coveredAt)));
         if (state.next || disposed) continue;
 
+        motion.take(true);
+        motion.enter(0);
         await ctrl.reveal();
+        if (!state.next) showPage();
       }
       state.running = false;
+      if (!disposed) setTransitioning(false);
     }
 
     function request(target) {
       state.next = target;
+      if (!target.pop) router.prefetch(target.href);
+      // the home page's 3D scene is its own (large) chunk: fetched while the
+      // cover spreads, not after it
+      if (target.path === "/") import("@/hero-scene/BloomingScene").catch(() => {});
       state.poke();
       // a new navigation stops a reveal mid-way (cover() then closes it back
       // up); a cover already growing just carries on
@@ -174,7 +213,10 @@ export default function PageTransition() {
       // same page (incl. hash-only changes): leave it to the browser / Next
       if (normalize(url.pathname) === normalize(window.location.pathname) && url.search === window.location.search) return;
       e.preventDefault();
-      request({ href: url.pathname + url.search + url.hash, path: normalize(url.pathname), pop: false });
+      // from the pointer, or (keyboard) from the link's middle
+      const box = link.getBoundingClientRect();
+      const from = e.detail ? { x: e.clientX, y: e.clientY } : { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      request({ href: url.pathname + url.search + url.hash, path: normalize(url.pathname), pop: false, from });
     }
 
     function onPopState() {
@@ -196,6 +238,9 @@ export default function PageTransition() {
       stateRef.current = null;
       if (window.__pageTransition === ctrl) delete window.__pageTransition;
       ctrl.dispose();
+      showPage();
+      setTransitioning(false);
+      motion.dispose();
     };
   }, [router]);
 

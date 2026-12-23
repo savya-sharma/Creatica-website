@@ -6,16 +6,57 @@ import Lenis from "lenis";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { lenisStore, LENIS_READY_EVENT } from "@/lib/lenis";
+import { frameClock } from "@/lib/frameClock";
 import { routeHistory } from "@/lib/routeHistory";
 
 gsap.registerPlugin(ScrollTrigger);
+
+// Wheel and touchpad input, normalised before Lenis applies it. Lenis eases
+// the page towards a target that each wheel event moves; left alone, a few
+// quick touchpad flicks stack into a target far down the page, and the
+// eased scroll races there - every scroll-driven section (and the reveals
+// they trigger) crossing several stages in an instant. Two caps keep the
+// scroll's pace controlled without adding a second smoothing system:
+//   MAX_EVENT_DELTA - one event moves the target at most this far (px), so a
+//     single burst event cannot leap; an ordinary wheel notch is below it
+//   MAX_LEAD - the target may run at most this far ahead of the visible
+//     scroll (viewport heights) in the direction of travel; input beyond it
+//     is dropped, not saved up. With Lenis's lerp this bounds the scroll's
+//     speed (~ lead x 5.7 per second at lerp 0.09), however hard the flicks
+// Turning back is never limited (it shrinks the lead), so the page answers
+// a change of direction at once. Touch, keys and the scrollbar stay native.
+const SCROLL_INPUT = {
+  MAX_EVENT_DELTA: 150,
+  MAX_LEAD: 0.55,
+};
 
 export default function SmoothScroll() {
   const pathname = usePathname();
   const lastPath = useRef(null);
 
   useEffect(() => {
-    const lenis = new Lenis({
+    let lenis = null;
+    const normaliseWheel = (data) => {
+      const { event } = data;
+      if (!lenis || !event.type.includes("wheel") || event.ctrlKey) return true;
+      const cap = SCROLL_INPUT.MAX_EVENT_DELTA;
+      let delta = Math.max(-cap, Math.min(cap, data.deltaY));
+      const lead = lenis.targetScroll - lenis.animatedScroll;
+      if (delta !== 0 && Math.sign(delta) === Math.sign(lead)) {
+        const room = window.innerHeight * SCROLL_INPUT.MAX_LEAD - Math.abs(lead);
+        if (room <= 0.5) {
+          // already at full pace: this event is dropped (and the native
+          // scroll it would otherwise cause, too)
+          if (event.cancelable) event.preventDefault();
+          return false;
+        }
+        if (Math.abs(delta) > room) delta = Math.sign(delta) * room;
+      }
+      data.deltaY = delta;
+      return true;
+    };
+
+    lenis = new Lenis({
       // lower than Lenis's own default (0.1), and lower than this project's
       // previous 0.12, for a smoother, more "premium" trail behind the
       // input - a deliberately modest drop, low enough to read as fluid
@@ -25,6 +66,9 @@ export default function SmoothScroll() {
       // preference should fall back to plain native scrolling rather than
       // smoothed/lerped motion
       respectReducedMotion: true,
+      // fast wheel / touchpad input, normalised (SCROLL_INPUT above); the
+      // Hero chains its own hold after this one
+      virtualScroll: normaliseWheel,
     });
 
     lenisStore.instance = lenis;
@@ -42,10 +86,33 @@ export default function SmoothScroll() {
     // than lagging a frame or more behind it.
     const unsubscribeScrollTrigger = lenis.on("scroll", ScrollTrigger.update);
 
-    function updateLenis(time) {
-      lenis.raf(time * 1000);
+    // One coordinated loop per frame, in this order: Lenis moves the scroll
+    // (and, through the listener above, ScrollTrigger reads it and retargets
+    // every scrub), then GSAP's root timeline advances every tween to this
+    // frame (so a scrubbed animation answers the scroll in the same frame,
+    // not the next), then anything rendering on the ticker afterwards (the
+    // hero's WebGL scene) draws the result. All three on the browser's
+    // vsync-aligned frame timestamp rather than GSAP's whole-millisecond
+    // Date.now() clock (lib/frameClock.js), so motion advances evenly on
+    // high-refresh displays too.
+    let offset = null; // rAF time base -> GSAP's own time base, in ms
+    let last = 0;
+    function frame(time, deltaTime, tickerFrame, rafTime) {
+      let now = typeof rafTime === "number" ? rafTime : performance.now();
+      if (now <= last) now = last + 0.01; // never backwards
+      last = now;
+      if (offset === null) offset = now - time * 1000; // continuous with GSAP's clock
+      frameClock.now = now;
+      frameClock.frame = tickerFrame;
+      lenis.raf(now);
+      gsap.updateRoot((now - offset) / 1000);
     }
-    gsap.ticker.add(updateLenis);
+    gsap.ticker.remove(gsap.updateRoot);
+    gsap.ticker.add(frame, false, true); // first on the ticker
+    // with GSAP's root update now inside this listener, the ticker must
+    // never "auto-sleep" when idle (it never did: it always had two
+    // listeners), or Lenis would stop with it
+    gsap.config({ autoSleep: 0 });
     // Lenis already smooths out dropped frames on its own - GSAP's own
     // lag compensation on top of that fights it during fast scrolling
     // instead of helping
@@ -76,7 +143,8 @@ export default function SmoothScroll() {
       cancelled = true;
       clearTimeout(refreshTimer);
       heightObserver.disconnect();
-      gsap.ticker.remove(updateLenis);
+      gsap.ticker.remove(frame);
+      gsap.ticker.add(gsap.updateRoot); // GSAP back on its own clock
       unsubscribeScrollTrigger();
       lenisStore.instance = null;
       lenis.destroy();

@@ -4,16 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { pacedReveal } from "@/lib/revealPacing";
 import { SplitText } from "gsap/SplitText";
 import { scrambleTo } from "@/lib/scrambleHover";
+import { PHONE_DISPLAY, PHONE_TEL } from "@/data/phone";
 import RollingText from "./RollingText";
 import { canGoBackInApp } from "@/lib/routeHistory";
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 
 const EMAIL = "contact@creaticacrown.com";
-const PHONE_DISPLAY = "+91 78771 99073";
-const PHONE_TEL = "+917877199073";
 
 // same click-to-copy "Copied" swap used for the footer's email link,
 // reused here so both behave identically
@@ -525,14 +525,13 @@ export default function Policy({ initialTab = "terms" }) {
             duration: 1,
             ease: "power3.out",
             stagger: 0.05,
-            scrollTrigger: {
+            scrollTrigger: pacedReveal({
               trigger,
               start: "top 75%",
-              once: true,
               onEnter: () => {
                 hasPlayed = true;
               },
-            },
+            }),
           });
         },
       });
@@ -576,17 +575,17 @@ export default function Policy({ initialTab = "terms" }) {
       <div className="policy-tabs">
         <button
           type="button"
-          className="policy-close"
+          className="policy-close btn-glass no-select"
           onClick={handleClose}
         >
-          <span aria-hidden="true">&larr;</span> <RollingText>Close</RollingText>
+          <RollingText>Close</RollingText>
         </button>
 
         {Object.entries(POLICIES).map(([tabId, tabPolicy]) => (
           <button
             key={tabId}
             type="button"
-            className={`policy-tab${
+            className={`policy-tab btn-glass no-select${
               activeTab === tabId ? " policy-tab--active" : ""
             }`}
             aria-pressed={activeTab === tabId}

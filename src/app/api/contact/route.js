@@ -1,7 +1,15 @@
 import { Resend } from "resend";
-import { toPayload, validate, describeErrors, EMAIL_PATTERN } from "@/lib/contactForm";
+import {
+  toPayload,
+  validate,
+  describeErrors,
+  toEnquiry,
+  enquiryErrors,
+  ENQUIRY_FORM,
+  EMAIL_PATTERN,
+} from "@/lib/contactForm";
 
-// Contact form -> POST /api/contact -> Resend -> CONTACT_TO_EMAIL
+// Contact form, and the home page's project enquiry -> POST /api/contact -> Resend -> CONTACT_TO_EMAIL
 //
 // Server-only configuration (.env.local / the host's environment - never
 // sent to the browser):
@@ -39,15 +47,22 @@ function getMailConfig() {
   return { apiKey, from: `${SENDER_NAME} <${from}>`, to };
 }
 
-function buildEmail({ projectType, budget, name, email, message, foundThrough }) {
-  const rows = [
-    ["Project type", projectType],
-    ["Budget", budget],
-    ["Name", name],
-    ["Email", email],
-    ["Found through", foundThrough],
-  ];
+const contactRows = ({ projectType, budget, name, email, foundThrough }) => [
+  ["Project type", projectType],
+  ["Budget", budget],
+  ["Name", name],
+  ["Email", email],
+  ["Found through", foundThrough],
+];
 
+const enquiryRows = ({ services, name, email, phone }) => [
+  ["Services", services.join(", ") || "None selected"],
+  ["Name", name],
+  ["Email", email],
+  ["Phone", phone],
+];
+
+function buildEmail(rows, { name, message }) {
   const text = [
     "New project enquiry - creaticacrown.com",
     "",
@@ -115,12 +130,14 @@ export async function POST(request) {
 
   // same rules as the form (lib/contactForm.js) - the client check is for
   // the visitor's benefit, this is the one that can be trusted
-  const payload = toPayload(body && typeof body === "object" ? body : {});
-  const errors = validate(payload);
+  const raw = body && typeof body === "object" ? body : {};
+  const isEnquiry = raw.form === ENQUIRY_FORM;
+  const payload = isEnquiry ? toEnquiry(raw) : toPayload(raw);
+  const errors = isEnquiry ? enquiryErrors(payload) : validate(payload);
   const invalidFields = Object.keys(errors);
   if (invalidFields.length) {
     return Response.json(
-      { error: describeErrors(errors), fields: invalidFields },
+      { error: isEnquiry ? Object.values(errors).join(" ") : describeErrors(errors), fields: invalidFields },
       { status: 400 }
     );
   }
@@ -134,7 +151,7 @@ export async function POST(request) {
   }
 
   const resend = new Resend(config.apiKey);
-  const { text, html } = buildEmail(payload);
+  const { text, html } = buildEmail(isEnquiry ? enquiryRows(payload) : contactRows(payload), payload);
 
   try {
     const { data, error } = await resend.emails.send({

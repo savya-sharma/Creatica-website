@@ -1,5 +1,6 @@
 import Link from "next/link";
 import RollingText from "@/components/RollingText";
+import CornerDownRightIcon from "@/components/icons/CornerDownRightIcon";
 import { PRICING_DIRECTORY, SERVICES } from "@/data/pricing";
 import { PricingIntro } from "./PricingParts";
 import PricingReveal from "./PricingReveal";
@@ -34,7 +35,7 @@ function ServiceRow({ service, index }) {
             data-no-transition
           >
             <RollingText>{service.cta ?? "Explore Pricing"}</RollingText>
-            <span className="pricing-button-arrow" aria-hidden="true">&rarr;</span>
+            <CornerDownRightIcon className="btn-arrow" />
           </Link>
         </div>
       </div>

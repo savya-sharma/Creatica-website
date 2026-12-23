@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { queueReveal } from "@/lib/revealPacing";
 import { onPreloaderDone } from "@/lib/preloader";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -19,14 +20,18 @@ export default function ConnectReveal({ children }) {
     if (!root || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
     const items = root.querySelectorAll("[data-reveal]");
     let unsubscribe = () => {};
-    const ctx = gsap.context(() => {
+    const ctx = gsap.context((self) => {
       gsap.set(items, { autoAlpha: 0, y: 18 });
       unsubscribe = onPreloaderDone(() =>
-        ctx.add(() => {
+        self.add(() => {
           ScrollTrigger.batch(items, {
             start: "top 92%",
             once: true,
-            onEnter: (batch) => gsap.to(batch, { autoAlpha: 1, y: 0, duration: 0.8, ease: "power3.out", stagger: 0.08 }),
+            // paced like every other reveal (lib/revealPacing.js)
+            onEnter: (batch) =>
+              queueReveal(batch[0], () =>
+                gsap.to(batch, { autoAlpha: 1, y: 0, duration: 0.8, ease: "power3.out", stagger: 0.08 }),
+              ),
           });
         }),
       );

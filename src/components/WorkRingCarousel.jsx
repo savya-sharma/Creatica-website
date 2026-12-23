@@ -7,6 +7,7 @@ import { RingCarousel } from "@/carousel/RingCarousel.js";
 import { workSlides } from "@/carousel/workData.js";
 import { lenisStore } from "@/lib/lenis";
 import HeroFluid, { DARK_FLUID_LOOK } from "@/components/HeroFluid";
+import RollingText from "./RollingText";
 
 // Project detail transition
 // -------------------------
@@ -535,26 +536,20 @@ export default function WorkRingCarousel() {
                   <div className="work-detail__pager" role="group" aria-label="More projects" data-reveal>
                     <button
                       type="button"
-                      className="work-detail__step"
+                      className="work-detail__step btn-glass no-select"
                       onClick={() => go(-1)}
                       aria-label={`Previous project: ${prevProject.title}`}
                     >
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M19 12H5M11 6l-6 6 6 6" />
-                      </svg>
-                      <span>Prev</span>
+                      <RollingText>Prev</RollingText>
                     </button>
                     <span className="work-detail__pager-rule" aria-hidden="true" />
                     <button
                       type="button"
-                      className="work-detail__step"
+                      className="work-detail__step btn-glass no-select"
                       onClick={() => go(1)}
                       aria-label={`Next project: ${nextProject.title}`}
                     >
-                      <span>Next</span>
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M5 12h14M13 6l6 6-6 6" />
-                      </svg>
+                      <RollingText>Next</RollingText>
                     </button>
                   </div>
                 </>
@@ -567,7 +562,7 @@ export default function WorkRingCarousel() {
 
           <button
             type="button"
-            className="work-detail__close"
+            className="work-detail__close btn-glass"
             ref={closeRef}
             onClick={close}
             aria-label="Close project details"

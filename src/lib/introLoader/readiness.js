@@ -14,21 +14,17 @@ const windowLoaded = () =>
     ? Promise.resolve()
     : new Promise((resolve) => window.addEventListener("load", resolve, { once: true }));
 
-// the home hero is ready once its WebGL headline is drawn (.hero-troika-ready,
-// HeroFluid.jsx) - only where that runs at all (a mouse, motion allowed);
-// other pages and devices just need to have painted
-function heroReady() {
+// the home hero is ready once its 3D landscape has compiled and drawn its
+// first frame - or has settled on its painted fallback (.hero-scene-ready,
+// Hero.jsx). Other pages just need to have painted. The per-signal deadline
+// in trackReadiness still applies, so a slow GPU never holds the site.
+export function heroReady() {
   const hero = document.querySelector(".hero");
-  const fluid =
-    hero &&
-    window.matchMedia("(hover: hover) and (pointer: fine)").matches &&
-    !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
-    typeof window.WebGL2RenderingContext !== "undefined";
-  if (!fluid) return frames(2);
-  if (hero.classList.contains("hero-troika-ready")) return Promise.resolve();
+  if (!hero) return frames(2);
+  if (hero.classList.contains("hero-scene-ready")) return Promise.resolve();
   return new Promise((resolve) => {
     const observer = new MutationObserver(() => {
-      if (!hero.classList.contains("hero-troika-ready")) return;
+      if (!hero.classList.contains("hero-scene-ready")) return;
       observer.disconnect();
       resolve();
     });

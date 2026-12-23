@@ -16,9 +16,8 @@ export const FESTIVALS = [
     // so with no festival they run on exactly their own config
     // (remove a key to leave that system on its own look)
     theme: {
-      // page transition: a Diwali night - charcoal, soft areas of burnished
-      // bronze, a saffron edge of lamplight
-      transition: { color: "#16110e", color2: "#3b2a14", twoTone: 0.6, rimColor: "#f4a300" },
+      // page transition: a Diwali night - charcoal, its edge saffron lamplight
+      transition: { color: "#16110e", lightColor: "#f4a300", hotColor: "#fff1cf" },
       // loader: its own scene (festivals/loaderScenes.js) - a lit diya in a
       // charcoal night, a gold rangoli drawing itself round it with the
       // count, sparks rising; then the flame flares and the dark opens into

@@ -227,40 +227,7 @@
   white-space: nowrap;
 }
 
-/* -- buttons -----------------------------------------------------------
-   The site's own button: the liquid-glass pill (.btn-glass, globals.css -
-   material, hover lift, focus ring, press) with a RollingText label and an
-   arrow, as the footer's "Start Project" and the contact form's "Send it".
-   Only size, type and text colour are set here (dark text: these sit on a
-   light page, like .contact-submit). */
-
-.pricing-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6rem;
-  padding: 0.85rem 1.75rem;
-  border-radius: 999px;
-  color: var(--pricing-ink);
-  font-family: "PP Neue", sans-serif;
-  font-size: 0.9rem;
-  font-weight: 300;
-  letter-spacing: 0.02em;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.pricing-button-arrow {
-  display: inline-block;
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-@media (hover: hover) {
-  .pricing-button:hover .pricing-button-arrow {
-    transform: translateX(3px);
-  }
-}
+/* (the buttons are the site's own, .btn-glass in globals.css) */
 
 /* plus that turns into a cross while the plan is open */
 .pricing-button-icon {
@@ -680,16 +647,11 @@
   .pricing-steps {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .pricing-button {
-    padding-inline: 1.4rem;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .pricing-details,
   .pricing-details-inner,
-  .pricing-button-arrow,
   .pricing-button-icon {
     transition: none;
   }

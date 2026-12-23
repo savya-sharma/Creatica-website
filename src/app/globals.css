@@ -134,7 +134,9 @@ nav {
      vertical padding made the bar noticeably taller than its content
      needs; horizontal padding is untouched */
   padding: 1rem 2.5rem 1.25rem;
-  will-change: transform;
+  /* the bar's one row: logo, tagline and the two capsules (nav-menu.css) are
+     all centred on its middle */
+  --menu-s: clamp(2.5rem, 2rem + 1.4vw, 3.25rem);
   /* nav is meant to always be the topmost UI chrome sitewide - raised from
      1 to leave headroom above pages with their own opaque, fixed
      full-viewport sections (e.g. the Work page's bee-flight canvas), which
@@ -147,6 +149,30 @@ nav {
   pointer-events: none;
 }
 
+/* the page, softened where it passes under the bar (Navbar.jsx says when), so
+   its text never runs into the logo */
+nav::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 6.5rem;
+  z-index: -1;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  -webkit-mask-image: linear-gradient(#000 55%, transparent);
+  mask-image: linear-gradient(#000 55%, transparent);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.4s ease,
+    visibility 0.4s;
+}
+
+nav[data-over-page]::before {
+  opacity: 1;
+  visibility: visible;
+}
+
 .nav-logo a,
 .nav-menu-glass,
 .nav-menu-trigger {
@@ -156,6 +182,8 @@ nav {
 .nav-logo {
   flex: 0 0 auto;
   display: flex;
+  align-items: center;
+  height: var(--menu-s);
 }
 
 .nav-logo img {
@@ -164,6 +192,9 @@ nav {
      1701 units tall): this keeps the wordmark itself exactly the size it
      was at the previous 2.25rem full-logo height */
   height: calc(2.25rem * 1280 / 1701);
+  /* the crown on top makes the picture's middle higher than the letters': this
+     puts the letters on the row's line */
+  translate: 0 -10%;
   width: auto;
   object-fit: contain;
 }
@@ -198,6 +229,7 @@ nav {
   margin: 0;
 }
 
+<<<<<<< HEAD
 /* menu used on every screen size. The trigger and the dropdown are ONE
    liquid-glass surface (.nav-menu-glass): a rectangle that is the trigger's
    square when closed, widens, then drops. Purple light drifts inside it at
@@ -665,6 +697,8 @@ nav .nav-menu-circle:active .nav-menu-social-icon {
   transform: translateX(calc(var(--menu-s) * -0.05)) scale(0.8);
 }
 
+=======
+>>>>>>> e8b5194 (new-version)
 nav a,
 .nav-tagline {
   font-family: "IBM", monospace;
@@ -788,630 +822,6 @@ section {
   overflow: hidden;
 }
 
-.hero {
-  will-change: auto;
-  /* the flat base color the hero used to get from its Unicorn Studio
-     background layer (#cecfc9, same as --color-surface) */
-  background-color: var(--color-surface);
-  /* pixel grid from the original cursor demo (one small corner tick per
-     cell), recolored for this light background. Each tile is exactly one
-     fluid pixel: HeroFluidCursor.jsx publishes the real cell size as
-     --hero-pixel-w/-h (they differ slightly from PIXEL_SIZE unless the
-     hero divides evenly), so the grid and the fluid stay on the same cells.
-     12px is the fallback when that component isn't running */
-  background-image: url("data:image/svg+xml;utf8,<svg width='51' height='51' viewBox='0 0 51 51' fill='none' xmlns='http://www.w3.org/2000/svg'><line x1='4.18933' y1='0' x2='4.18933' y2='8.124' stroke='%23072f33' stroke-opacity='0.5'/><line y1='3.93469' x2='8.1989' y2='3.93469' stroke='%23072f33' stroke-opacity='0.5'/></svg>");
-  background-size: var(--hero-pixel-w, 12px) var(--hero-pixel-h, 12px);
-  background-position: 0 0;
-}
-
-/* fluid pixel cursor trail (HeroFluidCursor.jsx) - sits under
-   .hero-content's text (z-index 1); pointer-events:none so it never
-   intercepts the mouse/touch the page needs */
-.hero-fluid {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 0;
-  pointer-events: none;
-}
-
-/* once the WebGL twin of the headline text is drawn (HeroFluid), the DOM
-   text stays for layout/selection/accessibility but stops painting */
-.hero-troika-ready .hero-heading,
-.hero-troika-ready .hero-heading-lead {
-  color: transparent;
-}
-
-/* Paper notes, a close pair in the hero's open upper-right area. Three
-   layers so no transform is set twice: .hero-note floats (animation),
-   .hero-note-card tilts and casts the shadow, .hero-note-paper is the
-   clipped sheet with its cut-away corner, .hero-note-fold the folded flap.
-   Same z-index as .hero-fluid but earlier in the DOM, so the ink drifts
-   over the paper; under .hero-content (z-index 1). */
-.hero-note {
-  --fold: 1.6rem;
-  /* the pair is laid out from one anchor: the lavender note sits at the
-     right/top anchor (offset down), the ivory note one gap to its left */
-  --pair-right: clamp(2.5rem, 7vw, 10rem);
-  --pair-top: clamp(7rem, 20%, 12rem);
-  --pair-gap: 2.4rem;
-  --pair-drop: clamp(2.5rem, 4vw, 4rem);
-  --ivory-width: clamp(14.5rem, 10.5rem + 6.5vw, 19rem);
-  --lavender-width: clamp(14rem, 10.5rem + 6vw, 18.25rem);
-  position: absolute;
-  z-index: 0;
-  pointer-events: none;
-  animation: hero-note-float var(--float-duration) ease-in-out var(--float-delay) infinite alternate;
-  will-change: transform;
-}
-
-.hero-note--ivory {
-  --paper: #304d4f; /* even mix of #586a6b and #072f33 */
-  --tilt: -4deg;
-  --float-duration: 8s;
-  --float-delay: -2.5s;
-  top: var(--pair-top);
-  right: calc(var(--pair-right) + var(--lavender-width) + var(--pair-gap));
-  width: var(--ivory-width);
-}
-
-.hero-note--lavender {
-  --paper: #304d4f; /* even mix of #586a6b and #072f33 */
-  --tilt: 3deg;
-  --float-duration: 9.5s;
-  --float-delay: -6s;
-  top: calc(var(--pair-top) + var(--pair-drop));
-  right: var(--pair-right);
-  width: var(--lavender-width);
-}
-
-/* while the fluid is moving, HeroFluid draws a fluid-warped copy of each
-   note (HeroNotes in HeroFluid.jsx) and the DOM note stops painting */
-.hero-note--fluid .hero-note-card {
-  visibility: hidden;
-}
-
-.hero-note-card {
-  position: relative;
-  transform: rotate(var(--tilt));
-  /* soft natural shadow that follows the clipped paper outline */
-  filter: drop-shadow(0 1px 1px rgba(7, 47, 51, 0.1))
-    drop-shadow(0 9px 14px rgba(7, 47, 51, 0.13));
-}
-
-.hero-note-paper {
-  padding: 1.7rem 1.8rem 1.9rem;
-  /* solid matte paper with a fine fibre grain (no gradients) */
-  background-color: var(--paper);
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.35  0 0 0 0 0.32  0 0 0 0 0.28  0 0 0 0.1 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-}
-
-/* clean straight edges, with only the fold corner cut away */
-.hero-note--ivory .hero-note-paper {
-  clip-path: polygon(var(--fold) 0, 100% 0, 100% 100%, 0 100%, 0 var(--fold));
-}
-
-.hero-note--lavender .hero-note-paper {
-  clip-path: polygon(0 0, calc(100% - var(--fold)) 0, 100% var(--fold), 100% 100%, 0 100%);
-}
-
-.hero-note-text {
-  margin: 0;
-  font-family: "Apply", serif;
-  font-style: italic;
-  font-size: clamp(1.3rem, 0.95rem + 0.85vw, 1.8rem);
-  line-height: 1.22;
-  color: var(--color-surface);
-}
-
-/* the folded flap lies over the cut corner; the wrapper casts its fold
-   shadow (a filter on the clipped triangle itself would be clipped away).
-   ::before is the paper's underside (a solid, slightly lighter shade),
-   ::after a thin solid highlight along the crease */
-.hero-note-fold {
-  position: absolute;
-  top: 0;
-  width: var(--fold);
-  height: var(--fold);
-}
-
-.hero-note-fold::before,
-.hero-note-fold::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-}
-
-.hero-note-fold::before {
-  background-color: color-mix(in srgb, var(--paper) 78%, #fff);
-}
-
-.hero-note-fold::after {
-  background-color: rgba(255, 255, 255, 0.7);
-}
-
-.hero-note--ivory .hero-note-fold {
-  left: 0;
-  filter: drop-shadow(1px 1.5px 1.5px rgba(7, 47, 51, 0.2));
-}
-
-.hero-note--ivory .hero-note-fold::before {
-  clip-path: polygon(100% 0, 100% 100%, 0 100%);
-}
-
-.hero-note--ivory .hero-note-fold::after {
-  clip-path: polygon(100% 0, 0 100%, 7% 100%, 100% 7%);
-}
-
-.hero-note--lavender .hero-note-fold {
-  right: 0;
-  filter: drop-shadow(-1px 1.5px 1.5px rgba(7, 47, 51, 0.2));
-}
-
-.hero-note--lavender .hero-note-fold::before {
-  clip-path: polygon(0 0, 100% 100%, 0 100%);
-}
-
-.hero-note--lavender .hero-note-fold::after {
-  clip-path: polygon(0 0, 100% 100%, 93% 100%, 0 7%);
-}
-
-/* Line doodles around the notes (Hero.jsx), positioned against their note
-   so they float with it and scale with its width. Hand-drawn strokes in
-   the site's dark teal; each path draws in once the hero is revealed
-   (.hero--doodles-in, after the preloader), then a small idle motion
-   per doodle takes over. */
-.hero-doodle {
-  position: absolute;
-  color: var(--color-text);
-  opacity: 0.6;
-  pointer-events: none;
-}
-
-.hero-doodle svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* hidden strokes until the draw-in (pathLength="1" on every stroke) */
-.hero-doodle path,
-.hero-doodle circle {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-}
-
-.hero--doodles-in .hero-doodle path,
-.hero--doodles-in .hero-doodle circle {
-  animation: hero-doodle-draw 1.4s cubic-bezier(0.65, 0, 0.35, 1) var(--draw-delay, 0s) forwards;
-}
-
-.hero-doodle--bulb {
-  --draw-delay: 0.2s;
-  top: -4.4rem;
-  left: -1.4rem;
-  width: 3.6rem;
-}
-
-.hero-doodle--noise {
-  --draw-delay: 0.45s;
-  bottom: -3.3rem;
-  left: 0.6rem;
-  width: 7rem;
-}
-
-.hero-doodle--eye {
-  --draw-delay: 1s;
-  bottom: -3.4rem;
-  right: 0.6rem;
-  width: 4.4rem;
-}
-
-.hero-doodle--sparkle {
-  --draw-delay: 1.2s;
-  top: -2.3rem;
-  right: -1.5rem;
-  width: 1.35rem;
-}
-
-.hero-doodle--sparkle-sm {
-  --draw-delay: 1.35s;
-  top: -0.6rem;
-  right: -2.6rem;
-  width: 0.8rem;
-}
-
-/* "The Idea in Motion" (IdeaInMotion.jsx): flight path + paper plane from
-   the first note to the second, drawn by GSAP (not the CSS draw-in above).
-   Sits under the left half of the ivory note and spans the gap, so its
-   end lands at the lavender note's lower-left edge. */
-.hero-flight {
-  position: absolute;
-  top: calc(100% + 0.35rem);
-  left: 50%;
-  width: calc(50% + var(--pair-gap) - 0.6rem);
-  color: var(--color-text);
-  opacity: 0.6;
-  pointer-events: none;
-}
-
-.hero-flight-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.hero-flight-svg--narrow {
-  display: none;
-}
-
-/* hidden until GSAP draws/flies them (pathLength="1") */
-.hero-flight-path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-}
-
-.hero-flight-plane {
-  visibility: hidden;
-}
-
-.hero-flight-soft {
-  opacity: 0.55;
-  stroke-width: 1.2;
-}
-
-/* idle motion, after the draw-in */
-.hero--doodles-in .hero-doodle-rays {
-  animation: hero-doodle-rays 3.2s ease-in-out 2s infinite;
-}
-
-.hero--doodles-in .hero-doodle .hero-doodle-wave {
-  animation:
-    hero-doodle-draw 1.4s cubic-bezier(0.65, 0, 0.35, 1) var(--draw-delay) forwards,
-    hero-doodle-jitter 0.9s steps(2, jump-none) 2.2s infinite;
-}
-
-.hero-doodle-wave {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-/* Brand Observer eye (BrandObserver.jsx): secondary contours - crease,
-   tear duct, inner iris ring, catch-light - drawn fainter and finer */
-.brand-eye-soft {
-  opacity: 0.5;
-  stroke-width: 1.2;
-}
-
-.hero--doodles-in .hero-doodle--sparkle svg,
-.hero--doodles-in .hero-doodle--sparkle-sm svg {
-  animation: hero-doodle-twinkle 4s ease-in-out 2.2s infinite;
-}
-
-.hero--doodles-in .hero-doodle--sparkle-sm svg {
-  animation-delay: 3.4s;
-}
-
-@keyframes hero-doodle-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes hero-doodle-rays {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.35;
-  }
-}
-
-/* the noisy peaks twitch in height; scaled about the wave's own centre
-   line (transform-box below), the calm flat tail on that line stays put */
-@keyframes hero-doodle-jitter {
-  0%,
-  100% {
-    transform: scaleY(1);
-  }
-  50% {
-    transform: scaleY(0.82);
-  }
-}
-
-@keyframes hero-doodle-twinkle {
-  0%,
-  100% {
-    transform: scale(1) rotate(0deg);
-    opacity: 1;
-  }
-  50% {
-    transform: scale(0.75) rotate(20deg);
-    opacity: 0.55;
-  }
-}
-
-@keyframes hero-note-float {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(0, -5px, 0);
-  }
-}
-
-@media (max-width: 1023px) {
-  .hero-note {
-    --pair-right: 2.5rem;
-    --pair-top: clamp(7rem, 17%, 12rem);
-    --pair-gap: 2rem;
-  }
-
-  /* the pair sits closer to the screen edge: keep the sparkle on screen */
-  .hero-doodle--sparkle-sm {
-    right: -1.9rem;
-  }
-}
-
-@media (max-width: 640px) {
-  .hero-note {
-    --fold: 1.2rem;
-    /* breathing room below the navbar: more on taller phones, kept modest
-       on short ones so the pair still clears the headline */
-    --phone-note-top: clamp(7rem, 15svh, 8.5rem);
-  }
-
-  .hero-note--ivory {
-    top: var(--phone-note-top);
-    left: 1.25rem;
-    right: auto;
-    width: 12.25rem;
-  }
-
-  .hero-note--lavender {
-    top: calc(var(--phone-note-top) + 8.75rem);
-    right: 1.25rem;
-    width: 12rem;
-  }
-
-  .hero-note-paper {
-    padding: 1.15rem 1.2rem 1.3rem;
-  }
-
-  .hero-note-text {
-    font-size: 1.15rem;
-  }
-
-  /* the notes sit diagonally here: bulb beside the ivory note (clear of
-     the logo), sparkles kept on screen, flight path off its side */
-  .hero-doodle--bulb {
-    top: 0.75rem;
-    left: auto;
-    right: -3.4rem;
-    width: 2.6rem;
-  }
-
-  .hero-doodle--noise {
-    bottom: -2.6rem;
-    width: 5.5rem;
-  }
-
-  /* the phone curve: off the ivory note's right side, down onto the
-     lavender note below it */
-  .hero-flight {
-    top: 55%;
-    left: calc(100% - 0.35rem);
-    width: 5.5rem;
-  }
-
-  .hero-flight-svg--wide {
-    display: none;
-  }
-
-  .hero-flight-svg--narrow {
-    display: block;
-  }
-
-  .hero-doodle--eye {
-    bottom: -2.9rem;
-    width: 3.6rem;
-  }
-
-  .hero-doodle--sparkle {
-    top: -2rem;
-    right: 0.4rem;
-    width: 1.1rem;
-  }
-
-  .hero-doodle--sparkle-sm {
-    top: -1.1rem;
-    right: 2rem;
-  }
-}
-
-/* shorter screens: the doodles hanging below the notes would reach the
-   headline */
-@media (max-height: 720px) and (min-width: 641px) {
-  .hero-doodle--noise,
-  .hero-flight,
-  .hero-doodle--eye {
-    display: none;
-  }
-}
-
-/* short landscape screens: the headline fills the height, no room left */
-@media (max-height: 480px) {
-  .hero-note {
-    display: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-note {
-    animation: none;
-  }
-
-  /* doodles simply shown, fully drawn and still */
-  .hero-doodle path,
-  .hero-doodle circle {
-    stroke-dashoffset: 0;
-  }
-
-  .hero--doodles-in .hero-doodle path,
-  .hero--doodles-in .hero-doodle circle,
-  .hero--doodles-in .hero-doodle .hero-doodle-wave,
-  .hero--doodles-in .hero-doodle-rays,
-  .hero--doodles-in .hero-doodle svg {
-    animation: none;
-  }
-}
-
-.hero-content {
-  /* the heading/lead font sizes and the lead's alignment offset (below)
-     are all defined off this one variable instead of separately fixed
-     values, so every one of them scales together, continuously, at any
-     viewport width - not just at whatever handful of breakpoints got
-     explicitly tested. Caps out at 4rem, matching the original fixed
-     desktop size exactly, and never gets small enough for a single long
-     word (e.g. "INTERFACES") to force the row wider than the viewport */
-  --hero-heading-size: clamp(1.75rem, 1rem + 5vw, 4rem);
-
-  position: absolute;
-  bottom: 5rem;
-  /* left-aligned to match nav's own left inset (2.5rem) rather than
-     centered, so the hero copy and the nav's logo line up vertically */
-  left: 2.5rem;
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  gap: 1rem;
-  max-width: min(62rem, calc(100vw - 5rem));
-  z-index: 1;
-  will-change: transform;
-}
-
-.hero-lead {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  /* pulls the group up so "where"'s bottom lines up with the bottom of the
-     heading's first line ("AMBITIOUS"). "where" is the same size as the
-     heading, so the pull needed is just what sits above it in this group -
-     the eyebrow (4 lines x 1.4 x 0.65rem) plus the gap - and no longer
-     depends on the heading's fluid size at all */
-  margin-top: -4.14rem;
-}
-
-.hero-eyebrow {
-  max-width: 12rem;
-  font-family: "PP Neue", sans-serif;
-  font-size: 0.65rem;
-  font-weight: 500;
-  line-height: 1.4;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--color-text);
-}
-
-.hero-heading-row {
-  display: flex;
-  align-items: center;
-  min-width: 0; /* lets long words wrap instead of forcing the row wider than its share of the flex line */
-  /* the two hero-content children default to flex-start (top-aligned) -
-     this is the one that should sit at the bottom of the row instead */
-  align-self: flex-end;
-}
-
-.hero-heading-lead {
-  flex: 0 0 auto;
-  font-family: "Apply", serif;
-  font-style: italic;
-  /* same size as the heading it leads into */
-  font-size: var(--hero-heading-size);
-  line-height: 1;
-  color: var(--color-text);
-}
-
-.hero-heading {
-  font-family: "AppleRegular", serif;
-  font-size: var(--hero-heading-size);
-  line-height: 1;
-  letter-spacing: -0.01em;
-  text-transform: uppercase;
-  color: var(--color-text);
-  /* three deliberate lines (see Hero.jsx); if one ever runs out of room it
-     wraps evenly instead of stranding a single word */
-  text-wrap: balance;
-}
-
-/* below this, even the fluid-sized row above still tries to fit "where" +
-   the heading side by side in shrinking space - stacking the heading
-   under the lead group instead gives it the full available width to wrap
-   across its own lines, which is what an unbreakable word like
-   "INTERFACES" actually needs on a phone-width screen.
-   The max-height clause catches landscape phones separately: at e.g.
-   667x375 the width alone (>640px) would keep the row layout, but there
-   isn't enough vertical room between the (also short-viewport-stacked)
-   nav and this section's bottom anchor for the row layout's larger text -
-   short height needs the same fix as narrow width does here */
-@media (max-width: 640px), (max-height: 480px) {
-  .hero-content {
-    /* capped lower than the row layout's 4rem - on the shortest phones
-       (~568px tall) the stacked lead+heading block was tall enough to
-       climb back up over the stacked mobile nav; this cap (plus the
-       tighter bottom/gap below) keeps it clear with margin to spare.
-       The max itself is also bounded by svh (not just a flat rem) for
-       landscape phones specifically - width alone can't tell a tall
-       568px-high portrait phone apart from a 375px-high landscape one,
-       but they need very different amounts of room */
-    --hero-heading-size: clamp(1.75rem, 1rem + 9vw, min(2.4rem, 6.5svh));
-    flex-direction: column;
-    align-items: flex-start;
-    bottom: 2rem;
-    left: 1.25rem;
-    right: 1.25rem;
-    gap: 0.6rem;
-    max-width: none;
-  }
-
-  .hero-lead {
-    /* the baseline-matching offset only makes sense when "where" sits
-       beside the heading's first line - stacked, it would just shove the
-       lead group up over the eyebrow text instead */
-    margin-top: 0;
-  }
-
-  .hero-heading-row {
-    align-self: stretch;
-  }
-}
-
-/* landscape phones specifically (short height, regardless of width) -
-   even at the smallest heading size above, a wrapped nav plus the full
-   stacked lead+heading block doesn't fit in ~375px of height. The eyebrow
-   is decorative supporting copy, not core content, so it's the one thing
-   here that can drop without losing the section's actual message */
-@media (max-height: 480px) {
-  .hero-eyebrow {
-    display: none;
-  }
-}
-
-
 .product-link {
   flex: 1;
   width: 100%;
@@ -1497,76 +907,6 @@ section {
   list-style: none;
 }
 
-.manifesto-projects li {
-  font-family: "PP Neue", sans-serif;
-  font-size: clamp(0.85rem, 0.65rem + 0.6vw, 1.05rem);
-  font-weight: 500;
-  /* the section behind these (and the monitor itself) is light, matching
-     the site's other on-light glass button (.contact-submit) */
-  color: var(--color-text);
-  width: max-content;
-  padding: 0.6rem 1.1rem;
-  border-radius: 999px;
-  cursor: pointer;
-  /* inline-flex + centered cross-axis, matching every other btn-glass
-     usage (.site-footer-button, .policy-close) - without this, the li's
-     line box is sized off the font's own metrics (taller than 1em), and
-     RollingText's vertical-align:top pins the text to the top of that
-     box, dumping all the leftover space below it as a visible gap */
-  display: inline-flex;
-  align-items: center;
-  /* background/border/hover still come from .btn-glass (see globals.css) -
-     hovering one of these already gives its own feedback (the monitor
-     screen switches to that brand), so the glass just needs its normal
-     hover brightening, not a second, competing colour swap. These custom
-     properties override .btn-glass's own sitewide (purple-tinted) defaults
-     for THIS button only - the border/shadow/glow read as the monitor's
-     own #586A6B/#072F33 light instead of a generic accent colour, so the
-     glass feels like it's catching light from the screen above it rather
-     than glowing on its own. Every other .btn-glass button (Footer,
-     Contact, Policy) is untouched. */
-  --btn-glass-base: rgba(88, 106, 107, 0.1);
-  --btn-glass-border: rgba(88, 106, 107, 0.38);
-  --btn-glass-border-hover: rgba(88, 106, 107, 0.7);
-  --btn-glass-highlight: rgba(255, 255, 255, 0.4);
-  --btn-glass-highlight-hover: rgba(255, 255, 255, 0.6);
-  --btn-glass-shadow: rgba(7, 47, 51, 0.3);
-  --btn-glass-glow-a: rgba(88, 106, 107, 0.38);
-  --btn-glass-glow-b: rgba(7, 47, 51, 0.28);
-  --btn-glass-glow-c: rgba(7, 47, 51, 0.32);
-  --btn-glass-glow-d: rgba(88, 106, 107, 0.28);
-  /* a tighter, closer-to-surface shadow than .btn-glass's default "floating
-     card" drop-shadow - reads as resting against the monitor rather than
-     hovering independently above the surface behind it */
-  box-shadow:
-    inset 0 1px 0 var(--btn-glass-highlight),
-    0 6px 16px -10px var(--btn-glass-shadow);
-  /* fixed, not animated - .btn-glass's shared :hover normally transitions
-     the blur radius and saturation up on hover, but animating
-     backdrop-filter is a well-known source of visible flicker/pop as the
-     browser re-samples everything behind the glass at a changing radius
-     every frame, worse here since this button sits over the monitor's
-     live WebGL canvas. Pinning both states to the same value removes that
-     delta entirely while keeping the exact same blurred-glass look; only
-     the cheap, compositor-friendly border-color/box-shadow below still
-     animate for the hover feedback. */
-  -webkit-backdrop-filter: blur(10px) saturate(150%);
-  backdrop-filter: blur(10px) saturate(150%);
-}
-
-@media (hover: hover) {
-  .manifesto-projects li:hover {
-    box-shadow:
-      inset 0 1px 0 var(--btn-glass-highlight-hover),
-      0 8px 20px -10px var(--btn-glass-shadow);
-  }
-}
-
-.manifesto-projects li:focus-visible {
-  box-shadow:
-    inset 0 1px 0 var(--btn-glass-highlight-hover),
-    0 8px 20px -10px var(--btn-glass-shadow);
-}
 
 
 
@@ -1709,21 +1049,272 @@ section {
 }
 
 /* ---- services (components/Services.jsx) --------------------------------
-   An editorial index rather than a card grid. A slim left column holds the
-   eyebrow and a reading counter that pins while the list scrolls; the wide
-   column holds the intro statement and the services, every one open: title
-   left, details right. Scroll does the rest - the service being read comes
-   to full strength, its divider fills, titles drift gently. Type, scale and
-   whitespace carry the hierarchy. */
+   The first page after the intro: the flash clears onto it, on
+   the site's light surface, the journey's violet left in its accents. A large statement at the
+   top left; the services as a numbered list low on the right, titles set
+   against the far edge, each opening to its details. */
 .services {
+  --services-ink: #2a1446;
+  --services-violet: #8a3ffc;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(4.5rem, 10svh, 8rem);
+  min-height: 100svh;
+  padding: clamp(5.5rem, 11svh, 8rem) clamp(1.25rem, 3.4vw, 4rem) clamp(5rem, 14svh, 9rem);
+  color: var(--services-ink);
+  /* the brands section's, and what the flash clears from (FLASH.paper,
+     hero-scene/config.js): keep the three the same */
+  background: var(--color-surface);
+}
+
+.services-intro {
+  position: relative;
+  max-width: 62rem;
+}
+
+.services-label {
+  position: absolute;
+  top: 0.1rem;
+  left: 0;
+  z-index: 1;
+  padding: 0.42rem 0.75rem;
+  border-radius: 999px;
+  font-family: "IBM", monospace;
+  font-size: 0.85rem;
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: #fff;
+  background: var(--services-violet);
+}
+
+.services-statement {
+  margin: 0;
+  font-size: clamp(2rem, 1.1rem + 2.45vw, 4rem);
+  text-wrap: pretty;
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+}
+
+.services-statement-arrow {
+  display: inline-block;
+  /* the first line starts beyond the label (not text-indent: SplitText's
+     wrappers would each inherit it) */
+  margin-left: clamp(9rem, 13.5vw, 16rem);
+  width: 0.45em;
+  height: 0.45em;
+  margin-right: 0.35em;
+  stroke-width: 1.6;
+  vertical-align: 0.08em;
+}
+
+/* SplitText masks each line with a box one line-height tall, shorter than
+   the font: the missing room for descenders is added and cancelled again */
+.services-statement > div,
+.services-statement > div > div {
+  padding-bottom: 0.2em;
+  margin-bottom: -0.2em;
+}
+
+.services .services-about {
+  margin-top: clamp(2.5rem, 13svh, 8rem);
+}
+
+.services-list {
+  align-self: flex-end;
+  width: min(46rem, 41%);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.service-heading {
+  margin: 0;
+  font-weight: 400;
+}
+
+.service-toggle {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1.5rem;
+  width: 100%;
+  padding: 0.6rem 0;
+  border: 0;
+  text-align: right;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+.service-number {
+  font-family: "IBM", monospace;
+  font-size: 1rem;
+  opacity: 0.75;
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), color 0.4s ease;
+}
+
+.service-title {
+  font-family: "PP Neue", sans-serif;
+  font-size: clamp(1.5rem, 1rem + 1.05vw, 2.1rem);
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), color 0.4s ease;
+}
+
+.service[data-open] .service-title,
+.service[data-open] .service-number {
+  color: var(--services-violet);
+}
+
+.service-details {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 9fr);
-  column-gap: 2rem;
-  padding: clamp(6rem, 10vw, 10rem) 2rem clamp(5rem, 8vw, 8rem);
-  background-color: var(--color-surface);
-  /* clip, not hidden: hidden would make this a scroll container, and the
-     counter (position: sticky) would never stick */
-  overflow: clip;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.6s cubic-bezier(0.3, 0.7, 0.1, 1), opacity 0.4s ease;
+}
+
+.service[data-open] .service-details {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.service-details-inner {
+  min-height: 0;
+  overflow: hidden;
+  font-family: "PP Neue", sans-serif;
+  line-height: 1.5;
+}
+
+.service-details p {
+  color: inherit;
+}
+
+.service-details .service-statement {
+  max-width: 30rem;
+  font-family: inherit;
+  margin: 0;
+  padding-top: 0.6rem;
+  font-size: 1.1rem;
+}
+
+.service-capabilities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 1.1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.service-capabilities li {
+  padding: 0.3rem 0.8rem;
+  border: 1px solid rgba(138, 63, 252, 0.28);
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+
+.service-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem 1.5rem;
+  padding: 1.1rem 0 1.6rem;
+}
+
+.service-delivery {
+  margin: 0;
+  font-family: "IBM", monospace;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+}
+
+.service-delivery span {
+  margin-right: 0.6rem;
+  opacity: 0.7;
+}
+
+/* the site's button, small */
+.service-foot .service-enquire {
+  gap: 0.45rem;
+  min-height: 0;
+  padding: 0.32rem 0.8rem;
+  font-size: 0.85rem;
+}
+
+.service-enquire .icon-arrow {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+
+/* room for a finger, around what is seen */
+@media (pointer: coarse) {
+  .service-foot .service-enquire {
+    padding-block: 0.55rem;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .service-toggle:hover .service-title {
+    color: var(--services-violet);
+    transform: translateX(-0.6rem);
+  }
+
+  .service-toggle:hover .service-number {
+    color: var(--services-violet);
+    transform: translateX(0.6rem);
+  }
+}
+
+@media (max-width: 1000px) {
+  .services-list {
+    width: min(100%, 34rem);
+  }
+}
+
+@media (max-width: 640px) {
+  /* 3rem from section to section on the home page (with .manifesto,
+     packaging-wave.css and project-enquiry.css) */
+  .services {
+    gap: 4rem;
+    padding-bottom: 1.5rem;
+  }
+
+  .services-label {
+    position: static;
+    width: fit-content;
+    margin: 0 0 1.4rem;
+  }
+
+  .services-statement-arrow {
+    margin-left: 0;
+  }
+
+  .services-about {
+    margin-top: 2.25rem;
+  }
+
+  .service-toggle {
+    padding: 0.75rem 0;
+  }
+
+  /* on the left, clear of the call capsule (call-button.css) */
+  .service-foot {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .service-title,
+  .service-number,
+  .service-details {
+    transition: none;
+  }
 }
 
 /* the home sections (page.js) - their ink comes from the site layer below */
@@ -1732,10 +1323,7 @@ section {
 }
 
 /* TRIAL (to compare): the hero background - surface colour + the corner-
-   tick pixel grid, same values as .hero - carried under Manifesto and
-   Services. Painted once on the shared zone (all three sections go
-   transparent) so the grid runs on unbroken across every seam. Delete this
-   block to go back to the plain surface below the hero. */
+   tick pixel grid, same values as .hero - behind the home sections. */
 .home-fluid-zone {
   background-color: var(--color-surface);
   background-image: url("data:image/svg+xml;utf8,<svg width='51' height='51' viewBox='0 0 51 51' fill='none' xmlns='http://www.w3.org/2000/svg'><line x1='4.18933' y1='0' x2='4.18933' y2='8.124' stroke='%23072f33' stroke-opacity='0.5'/><line y1='3.93469' x2='8.1989' y2='3.93469' stroke='%23072f33' stroke-opacity='0.5'/></svg>");
@@ -1743,10 +1331,14 @@ section {
   background-position: 0 0;
 }
 
+<<<<<<< HEAD
 .home-fluid-zone > .hero,
 .home-fluid-zone > .manifesto,
 .home-fluid-zone > .services,
 .home-fluid-zone > .enquiry-section {
+=======
+.home-fluid-zone > .hero {
+>>>>>>> e8b5194 (new-version)
   background: transparent;
 }
 /* END TRIAL */
@@ -1765,6 +1357,12 @@ section {
   flex: 1 0 auto;
 }
 
+/* its blocks slightly enlarged by the page transition (pageMotion.js): no
+   sideways scrolling */
+.site-fluid-zone.is-travelling {
+  overflow-x: clip;
+}
+
 .site-fluid {
   position: absolute;
   inset: 0;
@@ -1772,10 +1370,26 @@ section {
   pointer-events: none;
 }
 
+/* while the entry loader is up, the same ink runs over it - and stays on the
+   page as the loader opens */
+body:has(> .intro) .site-fluid {
+  z-index: 10001;
+}
+
 .site-fluid-viewport {
   position: sticky;
   top: 0;
   height: 100svh;
+}
+
+/* the fluid's canvas (HeroFluid.jsx) fills whichever layer it is in */
+.hero-fluid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
 }
 
 /* footer-only copy, for pages without their own (same scale, clipped to
@@ -1796,6 +1410,14 @@ section {
   height: 100svh;
 }
 
+/* text the fluid is carrying (lib/fluidText.js): its copy in the fluid's canvas is
+   seen instead. It keeps its colour, layout, selection and clicks */
+[data-fluid-text],
+[data-fluid-text] * {
+  -webkit-text-fill-color: transparent !important;
+  text-shadow: none !important;
+}
+
 /* the fluid reads the pointer from window, so none of it needs pointer
    events - and the R3F canvas wrapper sets its own pointer-events: auto,
    which would otherwise catch clicks and hovers meant for the page */
@@ -1810,6 +1432,7 @@ section {
   z-index: 1;
 }
 
+<<<<<<< HEAD
 /* the hero's own canvas (its fluid-warped headline and notes) above the
    shared ink - the ink still passes over the paper notes (z-index 0, and
    earlier in the page) - and still under .hero-content (z-index 1, later) */
@@ -2244,6 +1867,8 @@ section {
   }
 }
 
+=======
+>>>>>>> e8b5194 (new-version)
 .marquee {
   width: calc(100% + 4rem);
   margin-inline: -2rem;
@@ -2443,72 +2068,109 @@ section {
   text-transform: none;
 }
 
-.site-footer-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.85rem 1.75rem;
-  border-radius: 999px;
-  /* background comes from .btn-glass (below); this is always used on the
-     dark site-wide footer, so its text is light regardless of page */
-  color: var(--color-surface);
-  font-family: "PP Neue", sans-serif;
-  font-size: 0.9rem;
-  font-weight: 300;
-  letter-spacing: 0.02em;
-}
-
-/* ---- shared glass-button material (see .nav-menu-glass for the menu's
-   own version of this) - transparent glass with a soft moving violet/
-   indigo light trapped inside, clipped to the button's own shape via its
-   own overflow:hidden + border-radius. Applied alongside each button's
-   existing class, so its size/padding/radius/typography/layout are
-   untouched; only the background/border/shadow are taken over. */
+/* ---- the site's button -------------------------------------------------------
+   A compact pill of clear slate glass with a slow light inside: the brand names
+   under the monitor (.manifesto-projects) and every other button on the site.
+   Its whole look is here; a button's own class only places it. The two capsules
+   in the navbar (nav-menu.css) are the same glass. */
 .btn-glass {
-  --btn-glass-base: rgba(255, 255, 255, 0.14);
-  --btn-glass-blur: 12px;
-  --btn-glass-saturate: 150%;
-  --btn-glass-border: rgba(232, 222, 255, 0.5);
-  --btn-glass-border-hover: rgba(232, 222, 255, 0.85);
-  --btn-glass-highlight: rgba(255, 255, 255, 0.55);
-  --btn-glass-highlight-hover: rgba(255, 255, 255, 0.8);
-  --btn-glass-shadow: rgba(46, 22, 100, 0.22);
-  /* the moving light inside the glass drifts between the site's two teals -
-     #586a6b and the darker #072f33 - rather than sitting on one tone: the
-     ::before layer (glow-a/b) leans toward #586a6b, ::after (glow-c/d)
-     toward #072f33, each on its own independent drift/rotate timing (see
-     btn-glass-drift-1/2 below), so which one currently dominates any part
-     of the button keeps slowly, irregularly changing */
-  --btn-glass-glow-a: rgba(88, 106, 107, 0.55);
-  --btn-glass-glow-b: rgba(7, 47, 51, 0.4);
-  --btn-glass-glow-c: rgba(7, 47, 51, 0.5);
-  --btn-glass-glow-d: rgba(88, 106, 107, 0.42);
+  --btn-ink: var(--color-text);
+  --btn-glass-base: rgba(88, 106, 107, 0.1);
+  --btn-glass-border: rgba(88, 106, 107, 0.38);
+  --btn-glass-border-hover: rgba(88, 106, 107, 0.7);
+  --btn-glass-highlight: rgba(255, 255, 255, 0.4);
+  --btn-glass-highlight-hover: rgba(255, 255, 255, 0.6);
+  --btn-glass-shadow: rgba(7, 47, 51, 0.3);
+  /* the light drifts between the site's two teals: ::before (a, b) leans to
+     #586a6b, ::after (c, d) to #072f33, each at its own pace */
+  --btn-glass-glow-a: rgba(88, 106, 107, 0.38);
+  --btn-glass-glow-b: rgba(7, 47, 51, 0.28);
+  --btn-glass-glow-c: rgba(7, 47, 51, 0.32);
+  --btn-glass-glow-d: rgba(88, 106, 107, 0.28);
 
   position: relative;
   isolation: isolate;
   overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  width: max-content;
+  padding: 0.6rem 1.1rem;
   border: 1px solid var(--btn-glass-border);
+  border-radius: 999px;
   background-color: var(--btn-glass-base);
+  color: var(--btn-ink);
+  font-family: "PP Neue", sans-serif;
+  font-size: clamp(0.85rem, 0.65rem + 0.6vw, 1.05rem);
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: normal;
+  text-decoration: none;
+  white-space: nowrap;
   box-shadow:
     inset 0 1px 0 var(--btn-glass-highlight),
-    0 10px 26px -16px var(--btn-glass-shadow);
-  -webkit-backdrop-filter: blur(var(--btn-glass-blur)) saturate(var(--btn-glass-saturate));
-  backdrop-filter: blur(var(--btn-glass-blur)) saturate(var(--btn-glass-saturate));
+    0 6px 16px -10px var(--btn-glass-shadow);
+  /* one blur in every state: animating it flickers */
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
+  backdrop-filter: blur(10px) saturate(150%);
   cursor: pointer;
-  /* only compositor-friendly properties animate. backdrop-filter used to be
-     transitioned too, which re-samples everything behind the glass at a new
-     blur radius every frame and visibly flickered (the reason the manifesto
-     pills already opted out) - the glass keeps one blur in every state. */
   transition:
     border-color 0.35s ease,
     box-shadow 0.35s ease,
     transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/* the same glass on the dark footer */
+.site-footer .btn-glass {
+  --btn-ink: var(--color-surface);
+  --btn-glass-base: rgba(206, 207, 201, 0.1);
+  --btn-glass-border: rgba(206, 207, 201, 0.38);
+  --btn-glass-border-hover: rgba(206, 207, 201, 0.7);
+  --btn-glass-highlight: rgba(255, 255, 255, 0.16);
+  --btn-glass-highlight-hover: rgba(255, 255, 255, 0.28);
+}
+
+/* room for a finger */
+@media (pointer: coarse) {
+  .btn-glass {
+    min-height: 2.75rem;
+  }
+}
+
 /* text/icon content stays above the moving light */
 .btn-glass > * {
   position: relative;
   z-index: 1;
+}
+
+/* the arrow after a glass button's label, on the buttons that lead on to
+   another page or section (More about us, Start Project, See all work,
+   Explore Pricing) and on the forms' send buttons; it steps forward a
+   little on hover */
+.btn-glass > .btn-arrow {
+  flex: none;
+  width: 0.95em;
+  height: 0.95em;
+  margin-right: -0.15rem;
+  stroke-width: 1.75;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-glass:hover > .btn-arrow {
+    transform: translateX(0.2rem);
+  }
+}
+
+.btn-glass:focus-visible > .btn-arrow {
+  transform: translateX(0.2rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-glass > .btn-arrow {
+    transition: none;
+  }
 }
 
 .btn-glass::before,
@@ -2567,13 +2229,11 @@ section {
    brighten and the shadow lifts slightly. Real hover only - on touch it
    stuck after a tap. Keyboard focus gets the same lift. */
 @media (hover: hover) {
-  /* :where() keeps this at .btn-glass:hover's specificity, so per-button
-     overrides like .manifesto-projects li:hover still win */
   .btn-glass:hover:where(:not(:disabled)) {
     border-color: var(--btn-glass-border-hover);
     box-shadow:
       inset 0 1px 0 var(--btn-glass-highlight-hover),
-      0 14px 32px -16px var(--btn-glass-shadow);
+      0 8px 20px -10px var(--btn-glass-shadow);
   }
 }
 
@@ -2581,7 +2241,7 @@ section {
   border-color: var(--btn-glass-border-hover);
   box-shadow:
     inset 0 1px 0 var(--btn-glass-highlight-hover),
-    0 14px 32px -16px var(--btn-glass-shadow);
+    0 8px 20px -10px var(--btn-glass-shadow);
 }
 
 /* pressed: a short, tactile sink that releases on the slower ease above.
@@ -2850,8 +2510,7 @@ section {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 2rem 0;
-    padding-top: 3rem;
+    padding: 1.5rem 0;
   }
 
   .manifesto-monitor {
@@ -2880,7 +2539,7 @@ section {
 @media (max-width: 400px) {
   /* on very narrow phones, tighten the nav's own outer padding */
   nav {
-    padding: 1.25rem;
+    padding: 1rem 1.25rem 1.25rem;
     --nav-pad-x: 1.25rem;
   }
 }
@@ -2971,8 +2630,8 @@ section {
   object-fit: contain;
 }
 
-/* organic blob page transition (components/PageTransition.jsx,
-   lib/pageTransition/) - over everything but the entry preloader */
+/* the page transition (components/PageTransition.jsx, lib/pageTransition/)
+   - over everything but the entry preloader */
 .page-transition {
   position: fixed;
   inset: 0;
@@ -2982,82 +2641,3 @@ section {
   height: 100%;
 }
 
-/* -- entry intro (components/IntroLoader.jsx, lib/introLoader/) ----------
-   A black overlay over everything (straight from the server HTML), a thin
-   white outline that rounds from square to circle with a centred count,
-   then a shader canvas that opens organically from the centre. */
-.intro {
-  position: fixed;
-  inset: 0;
-  z-index: 10000;
-  display: grid;
-  place-items: center;
-  background-color: #586a6b;
-  pointer-events: auto;
-}
-
-/* the canvas has drawn its own solid-black first frame: hand over to it */
-.intro.is-revealing {
-  background-color: transparent;
-  pointer-events: none;
-}
-
-/* stacking inside the overlay: canvas (0) under the dial (1) */
-.intro-canvas {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.intro-dial {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: clamp(6.5rem, 9vw, 8.5rem);
-  aspect-ratio: 1;
-  background: transparent;
-  /* faded in by IntroLoader.jsx once it is driving the count */
-  opacity: 0;
-}
-
-/* never filled: only its border shows, growing 0 -> 1px with the count */
-.intro-shape {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  /* the stroke starts at the top and runs clockwise (towards the right) */
-  transform: rotate(-90deg);
-}
-
-/* a thin white line drawn round as the count runs (IntroLoader.jsx sets the
-   dash offset: 311 = the circle's length, nothing drawn; 0 = the full circle).
-   stroke-width is in viewBox units: about 1px at the dial's size */
-.intro-shape circle {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.92);
-  stroke-width: 0.85;
-  stroke-dasharray: 311.02;
-  stroke-dashoffset: 311.02;
-}
-
-.intro-count {
-  font-family: "IBM", monospace;
-  font-size: 0.8rem;
-  font-weight: 300;
-  letter-spacing: 0.12em;
-  font-variant-numeric: tabular-nums;
-  color: #fff;
-}
-
-/* quick reveal (INTRO_CONFIG.dialEveryLoad false) and reduced motion: no
-   dial. The dial starts at opacity 0, so nothing flashes before this is set. */
-.intro[data-mode="quick"] .intro-dial,
-.intro[data-mode="reduced"] .intro-dial {
-  display: none;
-}

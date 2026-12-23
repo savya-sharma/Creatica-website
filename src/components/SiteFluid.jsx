@@ -93,7 +93,7 @@ export default function SiteFluid() {
   return (
     <div className="site-fluid" aria-hidden="true">
       <div className="site-fluid-viewport">
-        <HeroFluid look={look} />
+        <HeroFluid look={look} introText={pathname === "/"} />
       </div>
     </div>
   );

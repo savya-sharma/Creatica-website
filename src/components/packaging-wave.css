@@ -1,0 +1,275 @@
+/* -- the packaging showcase (PackagingWave.jsx) --------------------------------
+   As written here: a staggered arrangement, for reduced motion and before the
+   script runs. With [data-wave] the stage is held on the screen for as long as the
+   row needs to cross it (--packaging-held), and the row moves inside it. */
+.packaging {
+  height: auto;
+  overflow: visible;
+  will-change: auto;
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.packaging p {
+  margin: 0;
+  color: inherit;
+}
+
+.packaging-stage {
+  position: relative;
+  z-index: 1; /* above the mouse fluid */
+}
+
+.packaging-track {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: clamp(3rem, 7vw, 8rem);
+  padding: clamp(6rem, 16svh, 10rem) clamp(1.25rem, 3.4vw, 4rem);
+}
+
+.packaging-intro {
+  flex: none;
+  width: min(100%, 62rem);
+}
+
+.packaging .packaging-label {
+  font-family: "IBM", monospace;
+  font-size: 0.85rem;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.packaging-title {
+  margin: clamp(1.25rem, 3.5svh, 2.25rem) 0 clamp(1.5rem, 4.5svh, 3rem);
+  font-weight: 400;
+  font-size: clamp(3.4rem, min(9vw, 17svh), 10rem);
+  line-height: 0.92;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+.packaging em {
+  font-family: "Apply", serif;
+  font-style: italic;
+  color: var(--color-section-bg);
+}
+
+/* each line rises out of its own mask, with room for its descenders */
+.packaging-line {
+  display: block;
+  overflow: hidden;
+  padding: 0.06em 0.12em 0.2em 0.04em;
+  margin: -0.06em 0 -0.2em -0.04em;
+}
+
+.packaging-line > span {
+  display: block;
+}
+
+.packaging-line:nth-child(2) {
+  padding-left: 1.35em;
+}
+
+.packaging-line:nth-child(3) {
+  padding-left: 2.6em;
+}
+
+.packaging .packaging-text {
+  max-width: 25rem;
+  font-family: "PP Neue", sans-serif;
+  font-size: clamp(1rem, 0.9rem + 0.3vw, 1.15rem);
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+  text-wrap: pretty;
+}
+
+.packaging-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: clamp(3rem, 6.5vw, 7rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.packaging-piece {
+  flex: none;
+  /* never wider than a phone's screen leaves room for */
+  --height: min(var(--piece-h) * 1svh, 76vw / var(--piece-shape), 40rem);
+  width: calc(var(--height) * var(--piece-shape));
+}
+
+.packaging-piece:nth-child(even) {
+  margin-top: 6rem;
+}
+
+.packaging-piece figure {
+  margin: 0;
+}
+
+.packaging-frame {
+  position: relative;
+  height: var(--height);
+  overflow: hidden;
+  border-radius: 6px;
+  box-shadow: 0 40px 70px -44px rgba(7, 47, 51, 0.55);
+}
+
+.packaging-frame img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  max-width: none;
+  object-fit: cover;
+}
+
+.packaging-piece figcaption {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 0.9rem;
+  font-family: "PP Neue", sans-serif;
+  font-size: 0.95rem;
+  line-height: 1.35;
+}
+
+.packaging-number {
+  font-family: "IBM", monospace;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  opacity: 0.7;
+}
+
+.packaging-outro {
+  flex: none;
+}
+
+.packaging .packaging-outro p {
+  display: block;
+  margin-bottom: 1.75rem;
+  font-size: clamp(2.4rem, min(5vw, 10svh), 5rem);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+/* -- riding the wave -- */
+.packaging[data-wave] {
+  height: calc(100svh + var(--packaging-held, 0px));
+}
+
+.packaging[data-wave] .packaging-stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+}
+
+.packaging[data-wave] .packaging-track {
+  position: relative; /* (the pieces are measured from it) */
+  flex-wrap: nowrap;
+  width: max-content;
+  height: 100%;
+  padding-block: 4.5rem 1.5rem;
+}
+
+.packaging[data-wave] .packaging-intro {
+  width: auto;
+}
+
+.packaging[data-wave] .packaging-list {
+  flex-wrap: nowrap;
+}
+
+.packaging[data-wave] .packaging-piece {
+  margin-top: 0;
+}
+
+.packaging[data-wave] .packaging-outro {
+  padding-right: clamp(0rem, 9vw, 12rem);
+}
+
+/* layers of their own only while they move */
+.packaging[data-live] :is(.packaging-track, .packaging-piece) {
+  will-change: transform;
+}
+
+@media (max-width: 640px) {
+  .packaging-title {
+    font-size: clamp(3rem, 16.5vw, 5rem);
+  }
+
+  .packaging-line:nth-child(2) {
+    padding-left: 0.7em;
+  }
+
+  .packaging-line:nth-child(3) {
+    padding-left: 1.5em;
+  }
+
+  .packaging[data-wave] .packaging-intro {
+    width: calc(100vw - 2.5rem);
+  }
+}
+
+/* a phone on its side: everything under the navbar */
+@media (max-height: 460px) {
+  .packaging[data-wave] .packaging-track {
+    padding-block: 5rem 0.75rem;
+  }
+
+  .packaging-title {
+    margin-block: 0.75rem;
+    font-size: 3rem;
+  }
+
+  .packaging-piece {
+    --height: calc(var(--piece-h) * 0.8svh);
+  }
+
+  .packaging-piece figcaption {
+    margin-top: 0.5rem;
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  .packaging-piece figcaption span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* -- small screens: the row's own height, not a whole screen -----------------
+   Held in the middle of the screen while it moves, the sections around it in
+   view above and below, 3rem away. --packaging-stage is the stage's height
+   (PackagingWave.jsx) */
+@media (max-width: 640px) {
+  .packaging[data-wave] {
+    height: calc(var(--packaging-stage, 100svh) + var(--packaging-held, 0px));
+  }
+
+  .packaging[data-wave] .packaging-stage {
+    top: max(0px, calc((100svh - var(--packaging-stage, 100svh)) / 2));
+    height: auto;
+  }
+
+  .packaging[data-wave] .packaging-track {
+    height: auto;
+    padding-block: 1.5rem;
+  }
+
+  /* the row is met by its intro and left by its outro: each against the edge
+     it is seen from, so neither leaves more than the 3rem */
+  .packaging[data-wave] .packaging-intro {
+    align-self: flex-start;
+  }
+
+  .packaging[data-wave] .packaging-outro {
+    align-self: flex-end;
+  }
+}

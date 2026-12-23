@@ -16,7 +16,8 @@ export function Tags({ items, label = "Includes" }) {
 
 // Page introduction: an arrow one level up and the section label, the
 // large heading, text to the right. `back` ({ href, label }) is the home
-// page by default (the directory); a service page passes /pricing.
+// page by default (the directory); a service page passes /pricing, with
+// `instant` so that way back skips the page transition (PageTransition.jsx).
 const HOME = { href: "/", label: "Home" };
 
 export function PricingIntro({ heading, text, note, back = HOME }) {
@@ -25,7 +26,12 @@ export function PricingIntro({ heading, text, note, back = HOME }) {
       {/* not <nav>: the sitewide nav rule (globals.css) styles every <nav>
           as the fixed header bar */}
       <div className="pricing-label pricing-trail" role="navigation" aria-label="Back">
-        <Link className="pricing-trail-home" href={back.href} aria-label={back.label}>
+        <Link
+          className="pricing-trail-home"
+          href={back.href}
+          aria-label={back.label}
+          data-no-transition={back.instant ? "" : undefined}
+        >
           <span aria-hidden="true">&larr;</span>
         </Link>
         <span>Pricing</span>

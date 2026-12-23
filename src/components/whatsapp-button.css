@@ -1,0 +1,95 @@
+/* -- WhatsApp button (WhatsAppButton.jsx) ------------------------------------
+   The site's glass button, round, with the call capsule's fuller glass
+   (call-button.css): it too passes over light pages, dark ones and the 3D scene.
+   Under a mouse, or focused, it opens to the left into a pill with its words.
+   Above page content and the nav (10); under the drag cursor (people.css, 50),
+   the Work page's full-screen detail view (60), page transitions (9000) and
+   the intro (10000). */
+.whatsapp-button.btn-glass {
+  --whatsapp-size: 3.25rem;
+  --whatsapp-gap: 1.75rem;
+  --btn-glass-base: rgba(206, 207, 201, 0.78);
+
+  position: fixed;
+  right: calc(var(--whatsapp-gap) + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--whatsapp-gap) + env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  gap: 0;
+  height: var(--whatsapp-size);
+  min-height: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.whatsapp-button-words {
+  display: grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-columns 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.35s ease;
+}
+
+.whatsapp-button-words > span {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.whatsapp-button-words > span > span {
+  display: block;
+  padding-left: 1.35rem;
+}
+
+/* (the button's border is part of its size) */
+.whatsapp-button-icon {
+  display: grid;
+  place-items: center;
+  width: calc(var(--whatsapp-size) - 2px);
+  height: 100%;
+}
+
+.whatsapp-button-icon svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  overflow: visible;
+  /* its lines thickened, to hold at this size */
+  stroke: currentColor;
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+}
+
+@media (hover: hover) {
+  .whatsapp-button:hover .whatsapp-button-words {
+    grid-template-columns: 1fr;
+    opacity: 1;
+  }
+}
+
+.whatsapp-button:focus-visible .whatsapp-button-words {
+  grid-template-columns: 1fr;
+  opacity: 1;
+}
+
+.whatsapp-button.btn-glass:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 4px;
+}
+
+@media (max-width: 1000px) {
+  .whatsapp-button.btn-glass {
+    --whatsapp-size: 3rem;
+    --whatsapp-gap: 1.25rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .whatsapp-button.btn-glass {
+    --whatsapp-gap: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .whatsapp-button-words {
+    transition: none;
+  }
+}
