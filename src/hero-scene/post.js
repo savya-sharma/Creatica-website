@@ -19,6 +19,7 @@
 // screen, where the same materials tone map themselves.
 
 import * as THREE from "three";
+import { compileQuietly } from "../lib/gpuCompile.js";
 
 const QUAD_VERT = /* glsl */ `
 varying vec2 vUv;
@@ -251,7 +252,7 @@ export function createPost(renderer, quality) {
     for (const [mat, to] of jobs) {
       quad.material = mat;
       renderer.setRenderTarget(to);
-      pending.push(renderer.compileAsync(scene, camera));
+      pending.push(compileQuietly(renderer, scene, camera));
     }
     renderer.setRenderTarget(null);
     await Promise.all(pending);

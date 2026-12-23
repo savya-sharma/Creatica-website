@@ -10,6 +10,7 @@
 // from the origin; the particle formation floats above it.
 
 import { createRandom, createSimplex2D, fbm, ridged, smoothstep, lerp } from "./noise.js";
+import { runSteps } from "./steps.js";
 
 export const WATER_LEVEL = 0;
 // the pond's basin: an ellipse the shoreline wobbles around (pondDistance)
@@ -163,6 +164,11 @@ export function normalAt(x, z, eps = 0.25) {
  * is evaluated once per vertex instead of once per blade.
  */
 export function createHeightGrid(size, segments) {
+  return runSteps(createHeightGridSteps(size, segments));
+}
+
+/** createHeightGrid, pausing (yield) row by row: hero-scene/steps.js */
+export function* createHeightGridSteps(size, segments) {
   const n = segments + 1;
   const step = size / segments;
   const half = size / 2;
@@ -175,6 +181,7 @@ export function createHeightGrid(size, segments) {
       heights[j * n + i] = heightAt(x, z);
       patches[j * n + i] = patchAt(x, z);
     }
+    yield;
   }
   const bilinear = (data, x, z) => {
     const fx = Math.min(segments - 1e-6, Math.max(0, (x + half) / step));

@@ -1,12 +1,25 @@
 import * as THREE from "three";
 import gsap from "gsap";
 import { cappedPixelRatio } from "@/lib/renderQuality";
-import { TUNNEL, PALETTE, LOOK, TRAVEL, PLACEMENT, FOCUS, profileFor, verticalFov, innerSight, PROFILES } from "./config";
+import { TUNNEL, PALETTE, LOOK, TRAVEL, PLACEMENT, FOCUS, profileFor, verticalFov, PROFILES } from "./config";
 import { createPath } from "./path";
 import { createTravel } from "./travel";
 import { tunnelVertex, tunnelFragment, panelVertex, panelFragment } from "./shaders";
-import { layoutFor, placementsBetween, anchorAt, fitFor, boxesFor, rhythmOf } from "./placement";
-import { TUNNEL_PROJECTS, projectsFor, DEFAULT_CATEGORY } from "./categories";
+import { placementsBetween, anchorAt, fitFor, boxesFor, rhythmOf } from "./placement";
+import { DEFAULT_CATEGORY, WORK_CATEGORIES } from "./categories";
+import {
+  PRIORITY,
+  bumpImage,
+  cancelQueued,
+  decodedImage,
+  forgetImage,
+  imageUrlFor,
+  layoutForCategory,
+  loadOrder,
+  setImageConcurrency,
+  textureSizeFor,
+  tunnelLowPower,
+} from "./imageLoading";
 
 // The Work page's gallery: a square tunnel - dark ceiling and floor, plain
 // light walls - that turns, on a short broad curve and for ever, to the
@@ -79,9 +92,8 @@ export class TunnelGallery {
     this.profile = null;
     this.textures = new Map(); // project id -> { material, texture, name, boxes, mesh, placements, ready, fade }
 
-    const cores = navigator.hardwareConcurrency || 8;
-    const memory = navigator.deviceMemory || 8; // Chromium only; absent = no hint
-    this.lowPower = cores <= 4 || memory <= 4;
+    this.lowPower = tunnelLowPower(); // fewer cores or little memory (imageLoading.js)
+    setImageConcurrency(this.lowPower ? 2 : 3);
     this.motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     this.reduced = this.motionQuery.matches;
 
@@ -449,19 +461,10 @@ export class TunnelGallery {
   // the selected category's projects laid out in this profile's squares
   relayout() {
     if (!this.profile) return;
-    this.items = projectsFor(TUNNEL_PROJECTS, this.category);
     const profile = this.profile;
     const websites = this.category === "websites";
-    this.layout = layoutFor(this.items, {
-      square: profile.square,
-      period: TUNNEL.period,
-      first: PLACEMENT.first,
-      // the category's images' width (websites are wider)
-      width: websites ? PLACEMENT.wide : PLACEMENT.fill,
-      gap: PLACEMENT.gap,
-      feature: PLACEMENT.feature,
-      sight: innerSight(profile), // so only one of the inner wall's works is in view
-    });
+    this.layout = layoutForCategory(this.category, profile);
+    this.items = this.layout.items;
     // the glows keep time with the works: each wall's rhythm, and the size
     // of its images (every image in a category has the same frame)
     const { right, left } = rhythmOf(this.layout);
@@ -721,28 +724,70 @@ export class TunnelGallery {
     }
     this.category = id;
     this.relayout();
-    this.items.forEach((item) => this.load(item));
+    this.loadImages();
     this.dirty = true;
   }
 
-  // A project's image as a texture, once: decoded off the main thread, its
-  // backdrop crop applied, and scaled to the screen's texture size (smaller
-  // on phones and low-powered devices) before it reaches the GPU.
-  load(item) {
-    if (this.textures.has(item.id)) return;
-    const entry = { ready: false, fade: 0, material: null, texture: null, name: null, boxes: null, mesh: null, placements: [] };
+  // The category's images, most urgent first: those in view, then those the
+  // visitor is travelling towards, then the rest; once they are in, while
+  // the page is idle, the other categories' (so a switch shows them at once).
+  // Textures already made are kept across switches. (imageLoading.js)
+  loadImages() {
+    if (!this.layout) return;
+    const position = Math.max(0, this.travel.position - (this.base || 0));
+    const direction = this.travel.velocity < 0 ? -1 : 1;
+    const order = loadOrder(this.layout, position, { direction, view: this.view });
+    const pending = order.map(({ item, priority }) => this.load(item, priority));
+    const token = (this.loadToken = (this.loadToken || 0) + 1);
+    Promise.allSettled(pending).then(() => {
+      if (this.disposed || token !== this.loadToken) return;
+      this.whenIdle(() => {
+        for (const { id } of WORK_CATEGORIES) {
+          if (id === this.category) continue;
+          const layout = layoutForCategory(id, this.profile);
+          for (const { item } of loadOrder(layout, position, { view: this.view })) this.load(item, PRIORITY.idle);
+        }
+      });
+    });
+  }
+
+  whenIdle(callback) {
+    if (this.idleHandle) return;
+    const run = () => {
+      this.idleHandle = null;
+      if (!this.disposed) callback();
+    };
+    this.idleHandle =
+      typeof requestIdleCallback === "function"
+        ? { idle: requestIdleCallback(run, { timeout: 2500 }) }
+        : { timeout: setTimeout(run, 400) };
+  }
+
+  // A project's image as a texture, once: fetched and decoded in the
+  // background from a copy sized for its texture (imageLoading.js), its
+  // backdrop crop applied, scaled to the screen's texture size (smaller on
+  // phones and low-powered devices) and uploaded to the GPU before its panel
+  // is shown. Returns a promise that settles when it is ready (or failed).
+  load(item, priority = PRIORITY.category) {
+    const existing = this.textures.get(item.id);
+    if (existing) {
+      if (!existing.ready && !existing.failed) bumpImage(existing.url, priority);
+      return existing.loaded;
+    }
+    const url = imageUrlFor(item, this.profile, this.lowPower);
+    const entry = { url, ready: false, fade: 0, material: null, texture: null, name: null, boxes: null, mesh: null, placements: [] };
     this.textures.set(item.id, entry);
-    const image = new Image();
-    image.decoding = "async";
-    image.src = item.src;
-    image
-      .decode()
-      .then(() => {
+    entry.loaded = decodedImage(url, priority)
+      // (a missing copy falls back to the original)
+      .catch(() => (url !== item.src && !this.disposed ? decodedImage(item.src, priority) : Promise.reject()))
+      .then((image) => {
+        forgetImage(url);
+        forgetImage(item.src);
         if (this.disposed) return;
         const crop = item.crop || { x: 0, y: 0, w: 1, h: 1 };
         const sw = image.naturalWidth * crop.w;
         const sh = image.naturalHeight * crop.h;
-        const longest = this.profile.texture * (this.lowPower ? 0.67 : 1);
+        const longest = textureSizeFor(this.profile, this.lowPower);
         const scale = Math.min(1, longest / Math.max(sw, sh));
         const canvas = document.createElement("canvas");
         canvas.width = Math.max(1, Math.round(sw * scale));
@@ -754,6 +799,8 @@ export class TunnelGallery {
         const texture = new THREE.CanvasTexture(canvas);
         texture.minFilter = THREE.LinearMipmapLinearFilter;
         texture.anisotropy = this.anisotropy;
+        // uploaded now, one image at a time, not all in the frame they first show
+        if (!this.lost) this.renderer.initTexture(texture);
         // packaging covering its square, websites in their wide frame; the
         // name under the image, the two centred in their place
         const fit = fitFor(item.category, canvas.width / canvas.height, PLACEMENT);
@@ -812,6 +859,7 @@ export class TunnelGallery {
         // a missing image leaves its square empty; the rest still hang
         entry.failed = true;
       });
+    return entry.loaded;
   }
 
   // a loaded image appears gently (at once with reduced motion)
@@ -1041,6 +1089,11 @@ export class TunnelGallery {
     window.removeEventListener("keydown", this.onKeyDown);
     this.canvas.removeEventListener("webglcontextlost", this.onLost);
     this.canvas.removeEventListener("webglcontextrestored", this.onRestored);
+    // requests not yet started are dropped (those under way finish into the cache)
+    cancelQueued();
+    if (this.idleHandle?.idle) cancelIdleCallback(this.idleHandle.idle);
+    if (this.idleHandle?.timeout) clearTimeout(this.idleHandle.timeout);
+    this.idleHandle = null;
     for (const entry of this.textures.values()) {
       entry.mesh?.dispose();
       entry.texture?.dispose();

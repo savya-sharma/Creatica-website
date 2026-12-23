@@ -7,6 +7,7 @@ import RollingText from "./RollingText";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { pacedReveal } from "@/lib/revealPacing";
+import { whenIdle } from "@/lib/whenIdle";
 import { SplitText } from "gsap/SplitText";
 import FooterInfoGrid from "./FooterInfoGrid";
 import CornerDownRightIcon from "./icons/CornerDownRightIcon";
@@ -58,36 +59,45 @@ export default function Footer() {
     // finishing its load, etc.)
     let hasPlayed = false;
 
-    const split = SplitText.create(elements, {
-      type: "lines",
-      mask: "lines",
-      autoSplit: true,
-      onSplit(self) {
-        if (prefersReducedMotion || hasPlayed) {
-          gsap.set(self.lines, { yPercent: 0 });
-          return;
-        }
+    // set up in the page's first idle moment, not while it loads, when the
+    // footer is far below the fold; at once when it is near (a short page,
+    // or one restored scrolled down), so its text is never seen unhidden
+    let split = null;
+    const setup = () => {
+      split = SplitText.create(elements, {
+        type: "lines",
+        mask: "lines",
+        autoSplit: true,
+        onSplit(self) {
+          if (prefersReducedMotion || hasPlayed) {
+            gsap.set(self.lines, { yPercent: 0 });
+            return;
+          }
 
-        gsap.set(self.lines, { yPercent: 110 });
+          gsap.set(self.lines, { yPercent: 110 });
 
-        return gsap.to(self.lines, {
-          yPercent: 0,
-          duration: 1,
-          ease: "power3.out",
-          stagger: 0.05,
-          scrollTrigger: pacedReveal({
-            trigger: footer,
-            start: "top 75%",
-            onEnter: () => {
-              hasPlayed = true;
-            },
-          }),
-        });
-      },
-    });
+          return gsap.to(self.lines, {
+            yPercent: 0,
+            duration: 1,
+            ease: "power3.out",
+            stagger: 0.05,
+            scrollTrigger: pacedReveal({
+              trigger: footer,
+              start: "top 75%",
+              onEnter: () => {
+                hasPlayed = true;
+              },
+            }),
+          });
+        },
+      });
+    };
+    const near = footer.getBoundingClientRect().top < window.innerHeight * 2;
+    const cancel = near ? (setup(), () => {}) : whenIdle(setup);
 
     return () => {
-      split.revert();
+      cancel();
+      split?.revert();
     };
   }, [pathname]);
 

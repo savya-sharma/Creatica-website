@@ -83,7 +83,7 @@ function rockOcclusion(rock, cy, p) {
  * @param rocks - rockLayout(), plus any soft casters ({ ...rock, shade })
  * @param resolution - texels a side
  */
-export function bakeGroundLight(grid, rocks, resolution) {
+export function* bakeGroundLight(grid, rocks, resolution) {
   const size = NEAR_SIZE;
   const half = size / 2;
   const n = resolution;
@@ -97,6 +97,7 @@ export function bakeGroundLight(grid, rocks, resolution) {
       ground[j * n + i] = grid.height(-half + (i + 0.5) * texel, -half + (j + 0.5) * texel);
     }
   }
+  yield;
 
   const keyDir = normalize(KEY_DIRECTION);
   const sunDir = normalize(SUN_DIRECTION);
@@ -149,13 +150,16 @@ export function bakeGroundLight(grid, rocks, resolution) {
         ao[k] *= 1 - shade * (1 - rockOcclusion(rock, cy, p));
       }
     }
+    yield;
   }
 
   // the land's own occlusion: ground lying below its surroundings' mean
   // height sees less sky (hollows, the feet of slopes, gullies), at the
   // scale of a fold and of a hillside
   for (const [metres, strength] of [[2.5, 0.5], [9, 0.16]]) {
+    yield;
     const mean = blur(ground, n, Math.max(1, Math.round(metres / texel)));
+    yield;
     for (let k = 0; k < n * n; k++) {
       const hollow = mean[k] - ground[k];
       ao[k] *= 1 - Math.min(0.55, Math.max(0, hollow * strength)) + Math.min(0, hollow * strength) * -0.12;

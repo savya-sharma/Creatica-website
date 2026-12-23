@@ -30,7 +30,7 @@ import * as THREE from "three";
 import { OUTPUT_GLSL, SHARED_UNIFORMS_GLSL, WIND_GLSL } from "./glsl.js";
 import { BEAD_DRIFT, LAST_FORM, JOURNEY_FORMS, PALETTE, SCENE_LAYERS } from "./config.js";
 import { crownArea } from "./crownShape.js";
-import { BALL_LEAN, BALL_RADIUS, shapeTargets } from "./formations.js";
+import { BALL_LEAN, BALL_RADIUS, shapeTargetsSteps } from "./formations.js";
 import { createRandom } from "./noise.js";
 import { VORTEX_CENTER } from "./field.js";
 import { FORCES_GLSL, createParticleForces } from "./particleForces.js";
@@ -542,7 +542,7 @@ function pick(random, list, weights) {
 // The places of the formation's beads in every shape of the journey but the
 // ball, shape after shape. The same on every visit, so worked out once a page load.
 let formCache = null;
-function formTargets(count, places, shape) {
+function* formTargets(count, places, shape) {
   if (formCache?.count === count) return formCache;
   // their families are told apart by depth
   const layers = Array.from({ length: count }, (_, i) => shape[i * 2]);
@@ -556,13 +556,13 @@ function formTargets(count, places, shape) {
   const rows = Math.ceil(layers.length / FORM_TEXTURE_WIDTH);
   const block = rows * FORM_TEXTURE_WIDTH * 4;
   const data = new Float32Array(block * names.length);
-  names.forEach((name, i) => {
-    const crown = name === "crown";
-    const target = shapeTargets(name, beads, crown ? [layers.length] : groups);
+  for (let i = 0; i < names.length; i++) {
+    const crown = names[i] === "crown";
+    const target = yield* shapeTargetsSteps(names[i], beads, crown ? [layers.length] : groups);
     data.set(target.data, block * i);
     // (elsewhere they hide in the place of another bead)
     if (!crown) data.set(target.data.subarray(0, (layers.length - common) * 4), block * i + common * 4);
-  });
+  }
   formCache = {
     count,
     rows,
@@ -573,7 +573,7 @@ function formTargets(count, places, shape) {
 }
 
 /** @param time - the formation's clock, a uniform */
-export function createParticles(quality, cameraSamples, shared, time) {
+export function* createParticles(quality, cameraSamples, shared, time) {
   const random = createRandom(9001);
   const color = (hex) => new THREE.Color(hex);
   const [lavender, magenta, pink, white] = ["#c9a8ff", "#ff4fb4", "#ffa6d6", "#ffffff"].map(color);
@@ -618,9 +618,11 @@ export function createParticles(quality, cameraSamples, shared, time) {
     const big = Math.pow(random(), 5);
     add(0.985 + random() * 0.015 + big * 0.012, 0.056 + random() * 0.02 + big * 0.05, x, y, z);
   });
+  yield;
   sphere(share(0.2), 0.8, (x, y, z) => add(0.945 + random() * 0.02, 0.1 + random() * 0.03, x, y, z));
   sphere(share(0.1), 1, (x, y, z) => add(0.25 + 0.65 * Math.cbrt(random()), 0.05 + random() * 0.05, x, y, z));
   sphere(extra, 0.8, (x, y, z) => add(0.95, 0.06, x, y, z, 1));
+  yield;
   const vortexGeometry = new THREE.BufferGeometry();
   vortexGeometry.setAttribute("position", new THREE.BufferAttribute(places, 3));
   vortexGeometry.setAttribute("aSeed", new THREE.BufferAttribute(seed, 4));
@@ -629,7 +631,8 @@ export function createParticles(quality, cameraSamples, shared, time) {
   vortexGeometry.boundingSphere = new THREE.Sphere(center.value.clone(), 18);
 
   // the beads' places in the other shapes of the journey: a block of rows each
-  const forms = formTargets(count, places, shape);
+  yield;
+  const forms = yield* formTargets(count, places, shape);
   const formTexture = new THREE.DataTexture(forms.data, FORM_TEXTURE_WIDTH, forms.data.length / 4 / FORM_TEXTURE_WIDTH, THREE.RGBAFormat, THREE.FloatType);
   formTexture.needsUpdate = true;
   const between = { value: new THREE.Vector2(-1, -1) };

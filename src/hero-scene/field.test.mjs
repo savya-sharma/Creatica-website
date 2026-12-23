@@ -41,13 +41,16 @@ test("the pond holds water at its centre, land beyond its shore", () => {
   }
 });
 
-test("the camera returns to the exact establishing composition", () => {
+test("the journey starts on the exact establishing composition, and every thought on its own view", () => {
   const establish = CAMERA_KEYS.find((k) => k.id === "establish");
-  rig.sample(cameraKeyU("return"), pos, target);
-  assert.deepEqual(pos.toArray().map((v) => +v.toFixed(6)), establish.pos);
-  assert.deepEqual(target.toArray().map((v) => +v.toFixed(6)), establish.look);
   rig.sample(0, pos, target);
   assert.deepEqual(pos.toArray().map((v) => +v.toFixed(6)), establish.pos);
+  assert.deepEqual(target.toArray().map((v) => +v.toFixed(6)), establish.look);
+  for (const id of ["remembered", "stage"]) {
+    const key = CAMERA_KEYS.find((k) => k.id === id);
+    rig.sample(cameraKeyU(id), pos, target);
+    assert.deepEqual(pos.toArray().map((v) => +v.toFixed(6)), key.pos, id);
+  }
 });
 
 test("the path stays above the ground (before the runtime clamp)", () => {
@@ -74,7 +77,17 @@ test("the path never passes through a rock", () => {
 
 test("the camera keeps its distance from the formation until the approach", () => {
   const center = new THREE.Vector3(VORTEX_CENTER.x, VORTEX_CENTER.y, VORTEX_CENTER.z);
-  const approachStart = cameraKeyU("return");
+  // (where the path reaches the approach key: the even pacing between milestones
+  // does not pass it at its index)
+  const approachZ = CAMERA_KEYS.find((k) => k.id === "approach").pos[2];
+  let approachStart = 1;
+  for (let i = 0; i <= 4000; i++) {
+    rig.sample(i / 4000, pos, target);
+    if (i / 4000 > cameraKeyU("stage") && pos.z <= approachZ + 0.01) {
+      approachStart = i / 4000;
+      break;
+    }
+  }
   for (let i = 0; i <= 1000; i++) {
     const u = (i / 1000) * approachStart;
     rig.sample(u, pos, target);

@@ -355,7 +355,7 @@ export function createDebugPanel(scene, journey) {
     .name("DOM headings & scrim")
     .onChange((on) => {
       const stage = renderer.domElement.closest(".hero-stage");
-      stage?.querySelectorAll(".hero-headings, .hero-scrim, .hero-scroll-hint, .hero-progress").forEach((el) => {
+      stage?.querySelectorAll(".hero-headings, .hero-scrim, .hero-scroll-hint").forEach((el) => {
         el.style.display = on ? "" : "none";
       });
     });

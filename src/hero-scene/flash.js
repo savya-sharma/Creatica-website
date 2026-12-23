@@ -9,6 +9,8 @@
 // from the timeline's values alone - no clock, no chance - so scrolling back
 // runs exactly the same light in reverse. Nothing is drawn while it is dark.
 
+import { whenIdle } from "@/lib/whenIdle";
+
 const SCALE = 0.6; // of a CSS pixel: the light is soft, the page scales it up ...
 const LONGEST = 1280; // ... and its longer side is never more than this, px
 
@@ -128,6 +130,7 @@ export function createFlash(host, papers) {
       canvas.style.visibility = visible ? "visible" : "hidden";
     }
     if (!visible) return;
+    ensureBuilt(); // (wanted before the idle moment came)
     const { spread, glow, opacity } = states[i];
     if (!gl || gl.isContextLost()) {
       // no shader to be had: the plain colour, in time for the change beneath
@@ -159,19 +162,38 @@ export function createFlash(host, papers) {
   canvas.addEventListener("webglcontextlost", onLost);
   canvas.addEventListener("webglcontextrestored", onRestored);
 
-  build();
+  // its context (and program) made in the page's first idle moment, not while
+  // the page loads - it is only wanted at the end of the journey
+  let built = false;
+  let warm = 0;
+  const ensureBuilt = () => {
+    if (built) return;
+    built = true;
+    build();
+    // drawn once ahead, unseen, so that its first moment costs no pause - once
+    // the driver says the program is done (asked before that, the drawing
+    // would wait for it on the main thread)
+    const parallel = gl?.getExtension("KHR_parallel_shader_compile");
+    const warmUp = () => {
+      if (!gl || gl.isContextLost() || shown) return;
+      if (parallel && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)) {
+        warm = setTimeout(warmUp, 100);
+        return;
+      }
+      paint({ spread: 0.5, glow: 1 }, colors[0], 0);
+      drawn = "";
+    };
+    warm = setTimeout(warmUp, 1500);
+  };
+  const cancelBuild = whenIdle(ensureBuilt, 3000);
   resize();
-  // drawn once ahead, unseen, so that its first moment costs no pause
-  const warm = setTimeout(() => {
-    if (gl && !gl.isContextLost() && !shown) paint({ spread: 0.5, glow: 1 }, colors[0], 0);
-    drawn = "";
-  }, 1500);
 
   return {
     states,
     draw,
     resize,
     dispose() {
+      cancelBuild();
       clearTimeout(warm);
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);

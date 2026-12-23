@@ -14,7 +14,7 @@ const make = () => {
 
 test("the journey runs at one pace, and position <-> scroll agree", () => {
   const j = make();
-  for (const u of [0, 20, 100, 128]) {
+  for (const u of [0, 20, 60, 78]) {
     const y = j.yAt(u);
     assert.ok(Math.abs(j.unitsAt(y, y) - u) < 1e-6, `unit ${u}`);
   }
@@ -32,18 +32,18 @@ test("the flash clears by itself once the page stands on Services, which then sc
 test("the page waits under the flash until it has cleared", () => {
   const j = make();
   const { landing } = j.marks;
-  assert.equal(j.room(landing, landing, 1, 125, 1000), 0);
+  assert.equal(j.room(landing, landing, 1, 77, 1000), 0);
   assert.equal(j.room(landing, landing, 1, TIMELINE_LENGTH, 1000), Infinity);
 });
 
 test("a gesture never leaps over the boundary, in either direction", () => {
   const j = make();
   const { landing } = j.marks;
-  assert.equal(landing - 100 + j.room(landing - 100, landing - 100, 1, 126, 1000), landing);
+  assert.equal(landing - 100 + j.room(landing - 100, landing - 100, 1, 78, 1000), landing);
   assert.equal(landing + 500 - j.room(landing + 500, landing + 500, -1, TIMELINE_LENGTH, 0), landing);
   // the intro only runs back once the page has actually arrived there
-  assert.equal(j.room(landing, landing + 200, -1, TIMELINE_LENGTH, 101), 0);
-  assert.ok(j.room(landing, landing + 10, -1, TIMELINE_LENGTH, 101) > 0);
+  assert.equal(j.room(landing, landing + 200, -1, TIMELINE_LENGTH, 47), 0);
+  assert.ok(j.room(landing, landing + 10, -1, TIMELINE_LENGTH, 47) > 0);
   assert.equal(j.unitsAt(landing - 300, landing + 200), TIMELINE_LENGTH);
 });
 

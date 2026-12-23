@@ -2,6 +2,7 @@ import * as THREE from "three";
 import gsap from "gsap";
 import { vertexShader, fragmentShader } from "@/lib/introLoader/shader";
 import { whenIdle } from "@/lib/whenIdle";
+import { compileQuietly } from "@/lib/gpuCompile";
 import { renderPixelRatio, FrameWatch } from "@/lib/renderQuality";
 
 // Draws the page transition: one fixed full-screen canvas, hidden (and not
@@ -94,9 +95,10 @@ export class SurfaceTransition {
     this.resize();
     this.show(false);
     // compile the shader while the browser is idle, so the first transition
-    // doesn't stall on its first frame
+    // doesn't stall on its first frame (off the main thread where the browser
+    // can: a blocking compile would itself be a long task)
     this.cancelWarm = whenIdle(() => {
-      if (!this.disposed) this.renderer.compile(this.scene, this.camera);
+      if (!this.disposed) compileQuietly(this.renderer, this.scene, this.camera).catch(() => {});
     });
   }
 

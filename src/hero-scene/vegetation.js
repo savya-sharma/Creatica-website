@@ -391,7 +391,7 @@ const _c = new THREE.Color();
  *   grows up around their edges
  * @param anisotropy - texture filtering for the shrubs' leaf and bark maps
  */
-export function createVegetation(quality, shared, rocks, grid, pathPoints, bushes = [], anisotropy = 4) {
+export function* createVegetation(quality, shared, rocks, grid, pathPoints, bushes = [], anisotropy = 4) {
   const random = createRandom(77);
   const nCluster = createSimplex2D(141);
   const nTall = createSimplex2D(173);
@@ -467,7 +467,9 @@ export function createVegetation(quality, shared, rocks, grid, pathPoints, bushe
     const j = Math.floor(cell / cellsPerSide);
     return { cell, i, j, r: Math.hypot(origin + (i + 0.5) * chunkSize - POND.x, origin + (j + 0.5) * chunkSize - POND.z) };
   }).sort((a, b) => a.r - b.r);
+  yield;
   for (const { cell, i, j } of cells) {
+    yield;
     const x0 = origin + i * chunkSize;
     const z0 = origin + j * chunkSize;
     const cx = x0 + chunkSize / 2;
@@ -557,9 +559,12 @@ export function createVegetation(quality, shared, rocks, grid, pathPoints, bushe
     }
   }
 
+  yield;
   const lilies = createLilies(quality, lilyGeometry, lilyMaterial, random, grid);
   group.add(lilies);
-  const shrubs = createBushes(quality, shared, bushes, grid, anisotropy);
+  yield;
+  const shrubs = yield* createBushes(quality, shared, bushes, grid, anisotropy);
+  yield;
   group.add(shrubs.group);
 
   const lastCamera = new THREE.Vector3(Infinity, 0, 0);

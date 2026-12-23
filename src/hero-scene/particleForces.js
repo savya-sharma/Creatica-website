@@ -27,6 +27,7 @@
 
 import * as THREE from "three";
 import { PARTICLE_FORCES } from "./config.js";
+import { compileQuietly } from "../lib/gpuCompile.js";
 
 const WIDTH = 256;
 const REST = 0.004; // a flow weaker than this is none
@@ -260,7 +261,7 @@ export function createParticleForces({ geometry, vertexShader, uniforms }) {
       gpu = create(renderer);
       const previous = renderer.getRenderTarget();
       renderer.setRenderTarget(gpu.write);
-      const compiled = renderer.compileAsync(gpu.scene, camera);
+      const compiled = compileQuietly(renderer, gpu.scene, camera);
       renderer.setRenderTarget(previous);
       await compiled;
       if (gpu) run(renderer, camera, 0);

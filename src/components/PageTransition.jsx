@@ -9,7 +9,10 @@ import { SurfaceTransition } from "@/lib/pageTransition/controller";
 import { PageMotion } from "@/lib/pageTransition/pageMotion";
 import { lowerCurtain, raiseCurtain, setTransitioning } from "@/lib/pageCurtain";
 import { heroReady } from "@/lib/introLoader/readiness";
-import { introOpening } from "@/lib/preloader";
+import { WORK_VIEW } from "@/data/workView";
+import { introOpening, onPageEntered } from "@/lib/preloader";
+import { whenIdle } from "@/lib/whenIdle";
+import { scheduleHomeWarmup } from "@/hero-scene/sceneStore";
 
 // Page transition for in-site navigation (root layout), the entry loader's surface:
 //
@@ -74,6 +77,14 @@ export default function PageTransition() {
   const pathname = usePathname();
   const stateRef = useRef(null);
 
+  // on any other page, the home page's 3D scene is built in idle moments, so
+  // the first trip home doesn't wait for it behind the cover
+  // (hero-scene/sceneStore.js; a trip back home reuses the visit's own)
+  useEffect(() => {
+    if (normalize(pathname) === "/") return undefined;
+    return scheduleHomeWarmup();
+  }, [pathname]);
+
   // route commits wake whoever is waiting for the new page
   useEffect(() => {
     const state = stateRef.current;
@@ -88,20 +99,41 @@ export default function PageTransition() {
     if (!config.enabled) return undefined;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
 
-    let ctrl;
-    try {
-      ctrl = new SurfaceTransition(config);
-    } catch {
-      return undefined; // no WebGL: plain navigation
-    }
+    let disposed = false;
+    let ctrl = null;
+    let failed = false;
     const motion = new PageMotion(config.pageScale);
-    ctrl.onProgress = (value) => {
-      if (!ctrl.revealing) {
-        motion.leave(value);
-        return;
+    // The surface (its own WebGL context) is made in the first idle moment
+    // after the entry loader has opened, not while the page loads (when the
+    // GPU is at its busiest and a new context waits on it) - or at once, if a
+    // link is followed before then. Null without WebGL: navigation is then plain.
+    const surface = () => {
+      if (ctrl || failed || disposed) return ctrl;
+      try {
+        ctrl = new SurfaceTransition(withFestival(TRANSITION_CONFIG, "transition"));
+      } catch {
+        failed = true; // no WebGL: plain navigation
+        return null;
       }
-      motion.enter(value);
-      if (value >= config.entranceAt) raiseCurtain();
+      ctrl.onProgress = (value) => {
+        if (!ctrl.revealing) {
+          motion.leave(value);
+          return;
+        }
+        motion.enter(value);
+        if (value >= config.entranceAt) raiseCurtain();
+      };
+      // development only: lets the transition be inspected from the console
+      if (process.env.NODE_ENV !== "production") window.__pageTransition = ctrl;
+      return ctrl;
+    };
+    let cancelIdle = () => {};
+    const stopEntered = onPageEntered(() => {
+      cancelIdle = whenIdle(surface);
+    });
+    const cancelSurface = () => {
+      stopEntered();
+      cancelIdle();
     };
     // completely hidden: the page can change, and is made ready at its own size
     const hidePage = () => {
@@ -115,12 +147,9 @@ export default function PageTransition() {
       raiseCurtain();
     };
 
-    // development only: lets the transition be inspected from the console
-    if (process.env.NODE_ENV !== "production") window.__pageTransition = ctrl;
-
     // a festival switching on or off while the site is open recolours the
     // cover (back to exactly TRANSITION_CONFIG's colours when none is active)
-    const stopFestival = onFestivalChange(() => ctrl.setColors(withFestival(TRANSITION_CONFIG, "transition")));
+    const stopFestival = onFestivalChange(() => ctrl?.setColors(withFestival(TRANSITION_CONFIG, "transition")));
 
     const state = {
       pathname: normalize(window.location.pathname),
@@ -132,7 +161,6 @@ export default function PageTransition() {
       },
     };
     stateRef.current = state;
-    let disposed = false;
 
     // resolves when `done()` turns true (checked on every route commit and
     // every new request), after `ms`, or on unmount
@@ -195,6 +223,12 @@ export default function PageTransition() {
       // the home page's 3D scene is its own (large) chunk: fetched while the
       // cover spreads, not after it
       if (target.path === "/") import("@/hero-scene/BloomingScene").catch(() => {});
+      // the Work tunnel's first images: fetched and decoded under the cover
+      if (target.path === "/work" && WORK_VIEW === "tunnel") {
+        import("@/workTunnel/imageLoading")
+          .then((m) => m.preloadTunnel())
+          .catch(() => {});
+      }
       state.poke();
       // a new navigation stops a reveal mid-way (cover() then closes it back
       // up); a cover already growing just carries on
@@ -212,6 +246,7 @@ export default function PageTransition() {
       if (url.origin !== window.location.origin) return;
       // same page (incl. hash-only changes): leave it to the browser / Next
       if (normalize(url.pathname) === normalize(window.location.pathname) && url.search === window.location.search) return;
+      if (!surface()) return; // no WebGL: plain navigation
       e.preventDefault();
       // from the pointer, or (keyboard) from the link's middle
       const box = link.getBoundingClientRect();
@@ -222,6 +257,7 @@ export default function PageTransition() {
     function onPopState() {
       const path = normalize(window.location.pathname);
       if (path === normalize(state.pathname)) return; // hash / same page
+      if (!surface()) return; // no WebGL: plain navigation
       ctrl.setCovered(); // before React paints the page it is going to
       request({ href: null, path, pop: true });
     }
@@ -231,13 +267,14 @@ export default function PageTransition() {
 
     return () => {
       disposed = true;
+      cancelSurface();
       stopFestival();
       document.removeEventListener("click", onClick, true);
       window.removeEventListener("popstate", onPopState);
       state.waiters.forEach((check) => check());
       stateRef.current = null;
-      if (window.__pageTransition === ctrl) delete window.__pageTransition;
-      ctrl.dispose();
+      if (ctrl && window.__pageTransition === ctrl) delete window.__pageTransition;
+      ctrl?.dispose();
       showPage();
       setTransitioning(false);
       motion.dispose();

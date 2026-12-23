@@ -8,6 +8,7 @@ import { SplitText } from "gsap/SplitText";
 import { SERVICES } from "@/data/services";
 import { ENQUIRY_ID, enquireAbout } from "@/lib/enquiryPick";
 import { pacedReveal } from "@/lib/revealPacing";
+import { whenIdle } from "@/lib/whenIdle";
 import RollingText from "./RollingText";
 import CornerDownRightIcon from "./icons/CornerDownRightIcon";
 
@@ -27,57 +28,65 @@ export default function Services() {
     if (!section) return undefined;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
 
-    const ctx = gsap.context(() => {
-      const intro = section.querySelector(".services-intro");
-      const start = "top 85%";
+    // set up in the page's first idle moment, not while it loads: the
+    // section waits behind the hero's journey (and the entry loader) by then
+    let ctx = null;
+    const cancel = whenIdle(() => {
+      ctx = gsap.context(() => {
+        const intro = section.querySelector(".services-intro");
+        const start = "top 85%";
 
-      // the statement rises line by line out of its own masks; the label and
-      // the button follow (both wait for the flash: revealPacing.js)
-      let hasPlayed = false; // a later re-split must not hide it again
-      const split = SplitText.create(section.querySelector(".services-statement"), {
-        type: "lines",
-        mask: "lines",
-        autoSplit: true,
-        onSplit(self) {
-          if (hasPlayed) return undefined;
-          return gsap.from(self.lines, {
-            yPercent: 110,
-            duration: 1.1,
-            ease: "power3.out",
-            stagger: 0.09,
-            scrollTrigger: pacedReveal({
-              trigger: intro,
-              start,
-              onEnter: () => {
-                hasPlayed = true;
-              },
-            }),
-          });
-        },
-      });
-      gsap.from(section.querySelectorAll("[data-fade]"), {
-        opacity: 0.004, // (painted along with the section, not when it appears)
-        y: 14,
-        duration: 0.9,
-        delay: 0.35,
-        ease: "power3.out",
-        stagger: 0.15,
-        scrollTrigger: pacedReveal({ trigger: intro, start }),
-      });
+        // the statement rises line by line out of its own masks; the label and
+        // the button follow (both wait for the flash: revealPacing.js)
+        let hasPlayed = false; // a later re-split must not hide it again
+        const split = SplitText.create(section.querySelector(".services-statement"), {
+          type: "lines",
+          mask: "lines",
+          autoSplit: true,
+          onSplit(self) {
+            if (hasPlayed) return undefined;
+            return gsap.from(self.lines, {
+              yPercent: 110,
+              duration: 1.1,
+              ease: "power3.out",
+              stagger: 0.09,
+              scrollTrigger: pacedReveal({
+                trigger: intro,
+                start,
+                onEnter: () => {
+                  hasPlayed = true;
+                },
+              }),
+            });
+          },
+        });
+        gsap.from(section.querySelectorAll("[data-fade]"), {
+          opacity: 0.004, // (painted along with the section, not when it appears)
+          y: 14,
+          duration: 0.9,
+          delay: 0.35,
+          ease: "power3.out",
+          stagger: 0.15,
+          scrollTrigger: pacedReveal({ trigger: intro, start }),
+        });
 
-      // each service gathers strength as it rises from the foot of the screen
-      section.querySelectorAll(".service").forEach((row) => {
-        gsap.fromTo(
-          row,
-          { opacity: 0.06 },
-          { opacity: 1, ease: "none", scrollTrigger: { trigger: row, start: "top 102%", end: "top 70%", scrub: true } },
-        );
-      });
+        // each service gathers strength as it rises from the foot of the screen
+        section.querySelectorAll(".service").forEach((row) => {
+          gsap.fromTo(
+            row,
+            { opacity: 0.06 },
+            { opacity: 1, ease: "none", scrollTrigger: { trigger: row, start: "top 102%", end: "top 70%", scrub: true } },
+          );
+        });
 
-      return () => split.revert();
-    }, section);
+        return () => split.revert();
+      }, section);
+    });
 
-    return () => ctx.revert();
+    return () => {
+      cancel();
+      ctx?.revert();
+    };
   }, []);
 
   return (

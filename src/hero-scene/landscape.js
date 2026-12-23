@@ -151,7 +151,7 @@ function nearGeometry(segments, grid) {
  * the last range - crisp crests everywhere for a fraction of a square
  * grid's vertices.
  */
-function farGeometry(spokes, rings) {
+function* farGeometry(spokes, rings) {
   const inner = NEAR_SIZE / 2 - 14;
   const half = NEAR_SIZE / 2;
   const positions = new Float32Array(spokes * (rings + 1) * 3);
@@ -178,6 +178,7 @@ function farGeometry(spokes, rings) {
       indices.set([v, right, v + spokes, v + spokes, right, right + spokes], n);
       n += 6;
     }
+    yield;
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
@@ -189,7 +190,7 @@ function farGeometry(spokes, rings) {
 }
 
 /** @param grid - createHeightGrid(NEAR_SIZE, quality.terrainSegments) */
-export function createTerrain(quality, shared, grid) {
+export function* createTerrain(quality, shared, grid) {
   const uniforms = {
     ...shared,
     uLow: { value: color(PALETTE.terrainLow) },
@@ -219,7 +220,8 @@ export function createTerrain(quality, shared, grid) {
 
   const near = new THREE.Mesh(nearGeometry(quality.terrainSegments, grid), nearMaterial);
   near.name = "terrain-near";
-  const far = new THREE.Mesh(farGeometry(quality.farSpokes, quality.farRings), farMaterial);
+  yield;
+  const far = new THREE.Mesh(yield* farGeometry(quality.farSpokes, quality.farRings), farMaterial);
   far.name = "terrain-far";
   for (const mesh of [near, far]) {
     mesh.layers.enable(SCENE_LAYERS.REFLECT);
@@ -296,7 +298,7 @@ export const DEPTH_RANGE = { min: -0.5, max: 2 };
  * Water depth over the water plane, baked once from the field: the water
  * shader reads it for shallow/deep colour and a soft shoreline.
  */
-export function createDepthTexture(resolution = 256) {
+export function* createDepthTexture(resolution = 256) {
   // resolution is given for a 14 m-wide basin: a wider one gets more texels,
   // so the soft shoreline keeps the same sharpness
   const w = Math.round(resolution * (POND.rx / 14));
@@ -311,6 +313,7 @@ export function createDepthTexture(resolution = 256) {
       const depth = WATER_LEVEL - heightAt(x, z);
       data[j * w + i] = Math.round(Math.min(1, Math.max(0, (depth - DEPTH_RANGE.min) / span)) * 255);
     }
+    yield;
   }
   const texture = new THREE.DataTexture(data, w, h, THREE.RedFormat, THREE.UnsignedByteType);
   texture.minFilter = THREE.LinearFilter;

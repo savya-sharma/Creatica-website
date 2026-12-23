@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { compileQuietly } from "./gpuCompile.js";
 
 // The GPU stable-fluids engine shared by the effects built on it (the Hero's
 // ink + text, the Contact image's liquid surface). Each caller owns its own
@@ -415,8 +416,9 @@ export function createFluid(options) {
   }
 
   // Compiling ~8 programs lazily inside the first frames blocks the main
-  // thread on each link. compileAsync uses KHR_parallel_shader_compile where
-  // available, so the driver compiles them all in the background instead.
+  // thread on each link. compileQuietly (gpuCompile.js) uses
+  // KHR_parallel_shader_compile where available, so the driver compiles them
+  // all in the background instead.
   // three keys each program on the colour space of the target bound while it
   // is built (linear for a render target, sRGB for the canvas), so the pass
   // materials must be compiled with a render target bound: compiled against
@@ -440,9 +442,9 @@ export function createFluid(options) {
     let pending;
     try {
       renderer.setRenderTarget(probe);
-      const passes = renderer.compileAsync(passScene, passCamera);
+      const passes = compileQuietly(renderer, passScene, passCamera);
       renderer.setRenderTarget(null);
-      const screen = renderer.compileAsync(screenScene, passCamera);
+      const screen = compileQuietly(renderer, screenScene, passCamera);
       pending = Promise.all([passes, screen]);
     } catch (error) {
       pending = Promise.reject(error);

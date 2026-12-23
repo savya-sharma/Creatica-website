@@ -14,21 +14,29 @@ import {
   HEADING_REVEAL,
   HEADING_DISTORTION,
   HEADING_SCHEDULE,
-  JOURNEY_STOPS,
   LAST_FORM,
   HERO_PLAYHEAD,
-  QUALITY,
   TIMELINE_LENGTH,
   cameraKeyU,
   heroSpeedLimit,
 } from "@/hero-scene/config";
 import { createFlash } from "@/hero-scene/flash";
+import { yieldToMain } from "@/hero-scene/steps";
+import {
+  claimWarmingScene,
+  hasWebGL2,
+  holdScene,
+  keepScene,
+  pickQuality,
+  takeKeptScene,
+  wantsPointerParallax,
+} from "@/hero-scene/sceneStore";
 import { createVaporText } from "@/hero-scene/vaporText";
 import { createPlayhead } from "@/lib/scrollPlayhead";
-import { createScrollGate } from "@/lib/scrollGate";
 import { createJourneyScroll } from "@/lib/journeyScroll";
 import { liftCurtain } from "@/lib/revealPacing";
 import { frameNow } from "@/lib/frameClock";
+import { gpuBusyUntil, whenGpuSettled } from "@/lib/introLoader/gpuSettled";
 import "@/hero-scene/hero.css";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -49,35 +57,26 @@ gsap.registerPlugin(ScrollTrigger);
 // italic accent face. `place` positions it against the camera's
 // composition at that milestone.
 //
-// The opening statement, then the services in the order (and the words) of the
+// Three thoughts: the first on screen from the start, the others one per scroll
+// stage, the last in front of the ring, before the flash opens onto the
 // Services section. The formation takes a new shape for each: JOURNEY_FORMS
 // (hero-scene/config.js).
 const HEADINGS = [
-  { label: "01 / 05 — Origin", place: "bl", lines: [["Ideas", "*begin*"], ["somewhere."]] },
   {
-    place: "tr",
-    lines: [["Digital"], ["*Marketing*"]],
-    note: "Strategic campaigns designed to build awareness, reach the right audience, and drive growth.",
+    label: "01 / 03",
+    place: "bl",
+    lines: [["Every", "brand"], ["is", "a", "*feeling*"]],
+    note: "Before the logo, the colour or the campaign, there is the way people should feel.",
   },
   {
     place: "ml",
-    lines: [["Web"], ["*Development*"]],
-    note: "Creative digital experiences built from concept to launch.",
+    lines: [["Seen", "once."], ["*Remembered*"]],
+    note: "We design for the second look, not only the first.",
   },
   {
     place: "br",
-    lines: [["Video"], ["*Creation*"]],
-    note: "Visual storytelling created to communicate your brand with impact.",
-  },
-  {
-    place: "ml",
-    lines: [["Logo"], ["*Design*"]],
-    note: "Distinctive identities designed around your brand's character.",
-  },
-  {
-    place: "br",
-    lines: [["Label"], ["*Design*"]],
-    note: "Packaging visuals designed to make your product stand out.",
+    lines: [["Bold", "ideas"], ["need", "a", "*stage*"]],
+    note: "This is where yours begins.",
   },
 ];
 
@@ -114,84 +113,20 @@ function Heading({ heading, index }) {
           </span>
         ))}
       </Tag>
-      {index === 0 && (
-        <p className="hero-eyebrow">
-          We give ambition a visual language — distinctive, meaningful, and made to last.
-        </p>
-      )}
-      {heading.note && <p className="hero-service-note">{heading.note}</p>}
+      {heading.note && <p className={index === 0 ? "hero-eyebrow" : "hero-service-note"}>{heading.note}</p>}
     </div>
   );
 }
 
-// Both answers describe the device, so they are found once per page load:
-// every visit to the home page then gets the same scene, whatever size the
-// window happened to be when it was opened.
-let deviceTier = null;
-let webgl2 = false;
-
-function pickQuality() {
-  deviceTier ??= detectQuality();
-  return deviceTier;
-}
-
-function detectQuality() {
-  // a small screen, not just a small window
-  const small = Math.max(window.screen.width, window.innerWidth) <= 820;
-  const coarse = window.matchMedia("(pointer: coarse)").matches;
-  const cores = navigator.hardwareConcurrency || 8;
-  const memory = navigator.deviceMemory || 8;
-  return small || coarse || cores <= 4 || memory <= 4 ? QUALITY.low : QUALITY.high;
-}
-
-// The prepared scene of the last visit, kept for the next one (null if none):
-// building it is seconds of work - terrain, vegetation, the light bake, every
-// shader - that a return to the home page would otherwise wait for behind its
-// page transition. Kept stopped, drawing nothing, its canvas out of the page;
-// only on devices of the high tier (phones and small or low-memory devices
-// build it afresh, so they never hold its GPU memory behind other pages).
-let keptScene = null;
-
-function keepScene(scene, quality) {
-  if (keptScene && keptScene.scene !== scene) keptScene.scene.dispose();
-  keptScene = null;
-  if (quality !== QUALITY.high || scene.contextLost) {
-    scene.dispose();
-    return;
-  }
-  scene.park();
-  keptScene = { scene, quality };
-}
-
-function takeKeptScene(quality) {
-  const kept = keptScene;
-  keptScene = null;
-  if (!kept) return null;
-  if (kept.quality !== quality || kept.scene.contextLost) {
-    kept.scene.dispose();
-    return null;
-  }
-  return kept.scene;
-}
-
-function hasWebGL2() {
-  if (webgl2) return true; // (a failure is asked again: it can be temporary)
-  try {
-    const gl = document.createElement("canvas").getContext("webgl2");
-    webgl2 = Boolean(gl);
-    // browsers allow only so many contexts at once: hand the probe's back
-    gl?.getExtension("WEBGL_lose_context")?.loseContext();
-  } catch {
-    webgl2 = false;
-  }
-  return webgl2;
-}
+// The scene is kept between visits, and warmed on other pages before the
+// first one (hero-scene/sceneStore.js).
 
 // a lost WebGL context (a GPU reset, memory pressure): the painted backdrop
 // stands in for a moment, then a new scene is built
 const REBUILD_DELAY_MS = 1500;
 const FLASH_IDLE_MS = 160; // without input inside the flash, it finishes by itself
 const MAX_REBUILDS = 3; // per visit; then the backdrop stays
+const BUILD_SLICE_MS = 8; // the longest the scene's build holds the main thread at once
 
 export default function Hero({ children }) {
   const sectionRef = useRef(null);
@@ -239,9 +174,17 @@ export default function Hero({ children }) {
       rounding: HERO_PLAYHEAD.rounding,
       speedLimit: (x) => heroSpeedLimit(x),
     });
-    const cleanups = [];
+    const cleanups = [holdScene()];
 
-    const markReady = () => section.classList.add("hero-scene-ready");
+    // ready (or settled on the painted backdrop) - or the loader opened first
+    let settle;
+    const settled = new Promise((resolve) => (settle = resolve));
+    cleanups.push(onPreloaderDone(() => settle()));
+    cleanups.push(gpuBusyUntil(settled)); // (the mouse fluid waits for it: gpuSettled.js)
+    const markReady = () => {
+      section.classList.add("hero-scene-ready");
+      settle();
+    };
 
     // the testing panel (hero-scene/debugPanel.js), its own chunk: always
     // during development (`next dev`), with ?debug on a production build,
@@ -278,7 +221,10 @@ export default function Hero({ children }) {
       });
 
     // the headings are revealed through moving liquid, and taken away
-    // through it (hero-scene/vaporText.js); without WebGL2, the words slide as before
+    // through it (hero-scene/vaporText.js); without WebGL2, the words slide as before.
+    // Its WebGL is set up once the scene has settled (or the loader opens, or
+    // there is none): under the loader the GPU is busy with the page and the
+    // scene, and a context made meanwhile waits for it on the main thread
     const blocks = [...section.querySelectorAll("[data-heading]")];
     const vapor = reduced
       ? null
@@ -286,6 +232,7 @@ export default function Hero({ children }) {
           after: section.querySelector(".hero-headings"),
           reveal: HEADING_REVEAL,
           distortion: HEADING_DISTORTION,
+          ready: settled,
         });
     if (vapor) cleanups.push(() => vapor.dispose());
 
@@ -337,42 +284,73 @@ export default function Hero({ children }) {
     // no renderer runs behind other pages, and no state outlives a visit.
     let rebuilds = 0;
     const mountScene = () => {
-      // the last visit's scene, if it was kept: ready at once (taken up once
-      // this effect has set up the timeline it follows)
+      // the last visit's scene, if it was kept: ready at once
       const kept = takeKeptScene(quality);
       if (kept) {
-        scene = kept;
-        Promise.resolve().then(() => {
-          if (cancelled || scene !== kept) return;
-          if (timeline) kept.state = timeline.vars.data;
-          kept.adopt(host, { onContextLost: () => replaceScene(kept) });
-          sceneReady = true;
-          section.dataset.webgl = "ready";
-          markReady();
-          syncRunning();
-          if (wantsDebugPanel()) openDebugPanel();
+        adoptScene(kept);
+        return;
+      }
+      // one being warmed on another page: finished at once, then taken up
+      const warming = claimWarmingScene(quality);
+      if (warming) {
+        warming.then((warm) => {
+          if (cancelled) {
+            if (warm) keepScene(warm, quality);
+          } else if (warm) adoptScene(warm);
+          else buildScene();
         });
         return;
       }
-      // the scene code is large; it only loads on the home page, on the client
+      buildScene();
+    };
+
+    // a prepared scene, taken up once this effect has set up the timeline it follows
+    const adoptScene = (kept) => {
+      scene = kept;
+      Promise.resolve().then(() => {
+        if (cancelled || scene !== kept) return;
+        if (timeline) kept.state = timeline.vars.data;
+        kept.adopt(host, { onContextLost: () => replaceScene(kept) });
+        sceneReady = true;
+        section.dataset.webgl = "ready";
+        markReady();
+        syncRunning();
+        if (wantsDebugPanel()) openDebugPanel();
+      });
+    };
+
+    const buildScene = () => {
+      // the scene code is large; it only loads on the home page, on the client.
+      // Its renderer is made once the GPU has caught up with the page (under the
+      // entry loader: lib/introLoader/gpuSettled.js), not while it would freeze
+      // the main thread waiting for it
       import("@/hero-scene/BloomingScene")
         .then(({ BloomingScene }) => {
           if (cancelled) return undefined;
           const mounted = new BloomingScene(host, quality, {
-            pointerParallax: !reduced && window.matchMedia("(hover: hover) and (pointer: fine)").matches,
+            pointerParallax: wantsPointerParallax(),
             diagnostics: wantsDebugPanel(),
             onContextLost: () => replaceScene(mounted),
+            deferBuild: true,
+            // its context only once the entry loader's has been made (the
+            // GPU is busiest then); the CPU's part of the build runs meanwhile
+            whenGpu: () => whenGpuSettled(),
           });
           scene = mounted;
           if (timeline) scene.state = timeline.vars.data;
-          return mounted.prepare().then(() => {
-            if (cancelled || scene !== mounted) return;
-            sceneReady = true;
-            section.dataset.webgl = "ready";
-            markReady();
-            syncRunning();
-            if (wantsDebugPanel()) openDebugPanel();
-          });
+          // built in short slices, so the entry loader (or the page) keeps
+          // answering - never one long freeze
+          return mounted
+            .buildInSteps(yieldToMain, BUILD_SLICE_MS)
+            .then(() => (cancelled || scene !== mounted ? undefined : mounted.prepare()))
+            .then(() => {
+              if (cancelled || scene !== mounted || !mounted.prepared) return;
+              sceneReady = true;
+              section.dataset.webgl = "ready";
+              markReady();
+              syncRunning();
+              if (wantsDebugPanel()) openDebugPanel();
+            });
         })
         .catch(() => {
           // no context, a compile failure: the painted backdrop stays
@@ -466,7 +444,7 @@ export default function Hero({ children }) {
           );
         }
 
-        // the formation: from shape to shape, one per service. The scroll says
+        // the formation: from shape to shape, one per thought. The scroll says
         // which; the scene turns it no faster than its own pace (FORM_PACE)
         FORM_SCHEDULE.forEach(([start, end], i) => {
           timeline.fromTo(state, { form: i }, { form: i + 1, duration: end - start, immediateRender: false }, start);
@@ -538,13 +516,6 @@ export default function Hero({ children }) {
         if (!vapor) gsap.set(section.querySelectorAll('[data-heading]:not([data-heading="0"])'), { autoAlpha: 0 });
 
         timeline.to(section.querySelector(".hero-scroll-hint-track"), { opacity: 0, duration: 3 }, 0.5);
-        timeline.fromTo(
-          section.querySelector(".hero-progress-bar"),
-          { scaleX: 0 },
-          { scaleX: 1, duration: FLASH.start, ease: "none" },
-          0,
-        );
-        timeline.to(section.querySelector(".hero-progress"), { opacity: 0, duration: 3 }, FLASH.start - 3);
 
         // the flash (flash.js): light in the ring's opening, breaking outward
         // as the camera passes through until it covers every pixel, then clearing
@@ -622,14 +593,6 @@ export default function Hero({ children }) {
           });
         }
 
-        // one heading per scroll gesture (the first one never holds a visitor)
-        const gate = createScrollGate(JOURNEY_STOPS, { length: TIMELINE_LENGTH });
-        // (Services has no heading: what is there shows)
-        const isShowing = (i) => {
-          const { heading } = JOURNEY_STOPS[i];
-          return !heading || !vapor || vapor.shown(heading) >= 0.5;
-        };
-
         // the camera only flies through the finished ring: when a hard gesture
         // outruns a change of shape, the journey waits at the door for the moment
         // that takes, then goes on by itself
@@ -682,10 +645,6 @@ export default function Hero({ children }) {
         let last = 0;
         const step = (time, deltaTime, frame) => {
           const now = frameNow(frame);
-          // (further down the page is past every stop: a gesture that comes back up
-          // from there arrives at Services, and rests on it like on any other)
-          const below = window.scrollY > marks.landing + marks.near;
-          gate.track(now, below ? Infinity : playhead.state.currentProgress, isShowing);
           const dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
           last = now;
           const y = scrollInput();
@@ -716,9 +675,9 @@ export default function Hero({ children }) {
         gsap.ticker.add(step);
         cleanups.push(() => gsap.ticker.remove(step));
 
-        // Wheel input (Lenis), coupled to the playhead. Three holds, after
-        // SmoothScroll's own normalising:
-        //   - one gesture travels to the next heading at most
+        // Wheel input (Lenis), coupled to the playhead. Two holds, after
+        // SmoothScroll's own normalising (and no stops along the way: a single
+        // gesture, however hard, is carried no further than the lead allows):
         //   - the target may lead the playhead by at most maxLag units, in
         //     either direction: input beyond that is dropped, not saved up,
         //     so a burst never leaves a backlog that plays on after the
@@ -734,7 +693,9 @@ export default function Hero({ children }) {
           const dir = Math.sign(data.deltaY);
           const current = playhead.state.currentProgress;
           // px the target may still move this way
-          const limit = journeyScroll.room(from, window.scrollY, dir, current, gate.limit(performance.now(), current));
+          // (no stop along the way: the pace is the playhead's - its stages' speed
+          // limits and the lead below - so the journey never halts between thoughts)
+          const limit = journeyScroll.room(from, window.scrollY, dir, current, dir > 0 ? TIMELINE_LENGTH : 0);
           if (Math.abs(data.deltaY) <= limit) return true;
           if (limit > 0.5) {
             data.deltaY = dir * limit;
@@ -749,15 +710,7 @@ export default function Hero({ children }) {
           onLenisReady((lenis) => {
             held = lenis;
             previous = lenis.options.virtualScroll;
-            lenis.options.virtualScroll = (data) => {
-              const { event } = data;
-              // the gate sees every wheel event at its raw strength, also
-              // those the normalising then trims or drops
-              if (event.type.includes("wheel") && !event.ctrlKey) {
-                gate.input(event.timeStamp || performance.now(), event.deltaY * (event.deltaMode === 1 ? 33 : 1));
-              }
-              return previous?.(data) === false ? false : hold(data);
-            };
+            lenis.options.virtualScroll = (data) => (previous?.(data) === false ? false : hold(data));
           }),
         );
         cleanups.push(() => {
@@ -809,10 +762,6 @@ export default function Hero({ children }) {
                 <span className="hero-scroll-hint-text">Scroll to explore</span>
                 <span className="hero-scroll-hint-line" />
               </span>
-            </div>
-
-            <div className="hero-progress" aria-hidden="true">
-              <span className="hero-progress-bar" />
             </div>
           </div>
         </div>

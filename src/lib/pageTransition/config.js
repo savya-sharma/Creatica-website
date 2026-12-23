@@ -15,8 +15,8 @@ export const TRANSITION_CONFIG = {
   borderWidth: 0.045, // of the edge's white heart
   borderGlow: 0.2, // how far its light reaches
 
-  coverDuration: 0.7, // seconds, spreading over the old page
-  revealDuration: 1.05, // seconds, opening onto the new page
+  coverDuration: 0.6, // seconds, spreading over the old page
+  revealDuration: 0.9, // seconds, opening onto the new page
   // answers the click at once, gathers pace, and eases into the full cover
   coverEase: (t) => 0.2 * t + 0.8 * smooth(t),
   // gives way gently, opens wide, and lands softly
@@ -28,7 +28,7 @@ export const TRANSITION_CONFIG = {
   pageScale: 0.045, // how much closer the pages come (pageMotion.js)
   entranceAt: 0.2, // how far it has opened when the new page's own entrances start
 
-  minCoverMs: 100, // the cover holds at least this long once complete
+  minCoverMs: 80, // the cover holds at least this long once complete
   settleMaxMs: 500, // longest wait for the new page's start-up work to settle before the reveal
   readyTimeoutMs: 2500, // longest wait for fonts, on-screen images and the home scene
   maxWaitMs: 8000, // a page that never arrives is revealed anyway after this

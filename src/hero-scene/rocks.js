@@ -18,6 +18,7 @@ import { ROCK_VARIANTS } from "./field.js";
 import { createNoise3D, createRandom } from "./noise.js";
 import { LIGHTING_GLSL, NOISE_GLSL, OUTPUT_GLSL, SHARED_UNIFORMS_GLSL } from "./glsl.js";
 import { PALETTE, SCENE_LAYERS } from "./config.js";
+import { loadPhotoTexture } from "./photoTexture.js";
 
 const TEXTURE_BASE = "/hero-scene/rock/";
 
@@ -49,16 +50,19 @@ export function rockLevel(rock) {
 // soft ramp: ~0 below 0, ~x above, rounded over `r`
 const softplus = (x, r) => (x > 8 * r ? x : r * Math.log1p(Math.exp(x / r)));
 
-function createRockGeometry(variant, detail) {
+function* createRockGeometry(variant, detail) {
   const recipe = ARCHETYPES[variant % ARCHETYPES.length];
   const random = createRandom(311 + variant * 97);
   const noise = createNoise3D(53 + variant * 17);
   const offset = random() * 50;
 
+  yield;
   let geometry = new THREE.IcosahedronGeometry(1, detail);
   geometry.deleteAttribute("normal");
   geometry.deleteAttribute("uv");
+  yield;
   geometry = mergeVertices(geometry);
+  yield;
 
   // joint planes: mostly steep (vertical jointing) with a sheeting plane on
   // top, as granite weathers
@@ -118,6 +122,7 @@ function createRockGeometry(variant, detail) {
     // side shows more of it)
     if (q.y < -0.5) q.y = -0.5 + (q.y + 0.5) * 0.6;
     pos.setXYZ(i, q.x, q.y, q.z);
+    if ((i & 255) === 255) yield;
   }
 
   // normalise: footprint radius 1 (so layout scales, grass exclusion and the
@@ -131,6 +136,7 @@ function createRockGeometry(variant, detail) {
   for (let i = 0; i < pos.count; i++) {
     pos.setXYZ(i, pos.getX(i) / horizontal, (pos.getY(i) / vertical) * recipe.height, pos.getZ(i) / horizontal);
   }
+  yield;
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
   return geometry;
@@ -302,7 +308,6 @@ function placeholderTexture(r, g, b) {
  * placeholders. Resolves either way (a failed load keeps the placeholders).
  */
 function loadTextures(quality, uniforms, renderer, owned) {
-  const loader = new THREE.TextureLoader();
   const suffix = quality.name === "high" ? "" : "_512";
   const anisotropy = Math.min(quality.name === "high" ? 8 : 4, renderer.capabilities.getMaxAnisotropy());
   const maps = [
@@ -315,10 +320,9 @@ function loadTextures(quality, uniforms, renderer, owned) {
   ];
   return Promise.all(
     maps.map(([uniform, file, color]) =>
-      loader
-        .loadAsync(`${TEXTURE_BASE}${file}${suffix}.jpg`)
+      loadPhotoTexture(`${TEXTURE_BASE}${file}${suffix}.jpg`)
         // a dropped request must not leave this visit with the placeholder
-        .catch(() => loader.loadAsync(`${TEXTURE_BASE}${file}${suffix}.jpg`))
+        .catch(() => loadPhotoTexture(`${TEXTURE_BASE}${file}${suffix}.jpg`))
         .then((texture) => {
           texture.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
           texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
@@ -343,7 +347,7 @@ const _c = new THREE.Color();
  * @param heightAt - ground height (the shared grid's, so rocks sit on the
  *   rendered terrain)
  */
-export function createRocks(quality, shared, layout, renderer, heightAt) {
+export function* createRocks(quality, shared, layout, renderer, heightAt) {
   const placeholders = [placeholderTexture(150, 140, 150), placeholderTexture(128, 128, 255), placeholderTexture(255, 220, 160)];
   const [flat, flatNormal, flatORH] = placeholders;
   const uniforms = {
@@ -393,7 +397,7 @@ export function createRocks(quality, shared, layout, renderer, heightAt) {
     for (let level = 0; level < 3; level++) {
       const placements = layout.filter((rock) => rock.variant === variant && rockLevel(rock) === level);
       if (!placements.length) continue;
-      const geometry = createRockGeometry(variant, detail[level]);
+      const geometry = yield* createRockGeometry(variant, detail[level]);
       geometries.push(geometry);
       const grounds = new Float32Array(placements.length);
       // a rock stacked on another has no meadow foot: no moss, wet or contact shade
@@ -421,6 +425,7 @@ export function createRocks(quality, shared, layout, renderer, heightAt) {
       mesh.layers.enable(SCENE_LAYERS.REFLECT);
       group.add(mesh);
       meshes.push(mesh);
+      yield;
     }
   }
 

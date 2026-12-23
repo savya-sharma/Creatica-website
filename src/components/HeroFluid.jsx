@@ -6,6 +6,8 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Text } from "troika-three-text";
 import { createFluid } from "@/lib/stableFluid";
 import { createFluidText } from "@/lib/fluidText";
+import { whenGpuQuiet } from "@/lib/introLoader/gpuSettled";
+import { compileQuietly } from "@/lib/gpuCompile";
 
 // One R3F canvas for the whole hero: a GPU stable-fluids simulation (velocity
 // + ink) drawn as a soft ink layer, plus Troika copies of the hero text whose
@@ -151,7 +153,7 @@ function createReveal(root, total) {
 
 function precompile(gl, object, camera, scene) {
   try {
-    return gl.compileAsync(object, camera, scene).catch(() => {});
+    return compileQuietly(gl, object, camera, scene).catch(() => {});
   } catch {
     return Promise.resolve();
   }
@@ -874,14 +876,24 @@ export default function HeroFluid({ look, ink = true, introText = false } = {}) 
     // deferred to browser idle) is what lets it be ready by the moment the
     // preloader hands off, per the reveal below, without ever blocking a
     // menu/click on a page the preloader isn't also covering.
-    setState({ enabled: true, root, tablet: window.innerWidth < 1024 });
+    // (its renderer once the GPU has caught up with the page under the entry
+    // loader and the hero scene is set up - lib/introLoader/gpuSettled.js -
+    // not while it would freeze the main thread waiting for them; at once
+    // without a loader)
+    let cancelled = false;
+    whenGpuQuiet().then(() => {
+      if (!cancelled) setState({ enabled: true, root, tablet: window.innerWidth < 1024 });
+    });
     const onResize = () =>
       setState((prev) => {
         const tablet = window.innerWidth < 1024;
         return prev.enabled && prev.tablet !== tablet ? { ...prev, tablet } : prev;
       });
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("resize", onResize);
+    };
   }, []);
 
   return (

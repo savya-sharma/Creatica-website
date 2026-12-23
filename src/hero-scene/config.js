@@ -144,6 +144,16 @@ export const PALETTE = {
 };
 
 // sun low on the horizon behind the formation, slightly right (view 01)
+// The Contact page's viewpoint in the same world (components/ContactScene.jsx):
+// from the south-west shore, north-east across the pond: the low sun and its
+// path on the water to the left, the tor to the right - the land the journey
+// only passes at its edge. drift: metres of slow sideways sway.
+export const CONTACT_VIEW = {
+  pos: [-12, 3.2, 15],
+  look: [12, 3.4, -18],
+  drift: 0.8,
+};
+
 export const SUN_DIRECTION = [0.275, 0.16, -1.027]; // azimuth 15, elevation 8.6 degrees
 // the soft key that models the meadow from the front-left
 export const KEY_DIRECTION = [-0.45, 0.75, 0.55];
@@ -152,26 +162,31 @@ export const KEY_DIRECTION = [-0.45, 0.75, 0.55];
  * The camera journey: one Catmull-Rom curve through these positions (and a
  * second one through the look-at targets), sampled by a single parameter
  * that the master timeline scrubs. Keyframes flagged `milestone` are where
- * the timeline eases in and out (the camera settles there and a heading
- * reads); the others only shape the curve between milestones.
+ * a camera move begins and ends (a thought reads there); the others only
+ * shape the curve between them (cameraRig.js keeps the pace even along it).
  *
- * View 05 is the same keyframe as view 01: the curve passes through its
- * control points exactly, so the return lands on the true establishing
- * composition.
+ * One continuous journey round the pond (it lies at 0, -1; the formation
+ * floats over it at 0, 5.4, -2; the low sun is to the north):
+ *   establish   01, on screen from the start: the opening composition, from
+ *               the south meadow (words bottom left)
+ *   remembered  02: a slow move forward and out to the east shore, looking
+ *               back across the water to the western hills, the formation
+ *               right of centre (words middle left)
+ *   stage       03: round again to stand square in front of the ring, on its
+ *               axis, the ring framed high in the view (words bottom right)
+ *   approach    then straight on along the axis and through its opening into
+ *               the light that opens onto Services
  */
 const ESTABLISH = { pos: [0, 3.9, 23.5], look: [0, 3.8, -2] };
 
 export const CAMERA_KEYS = [
   { id: "establish", milestone: true, ...ESTABLISH },
-  { id: "forward-shape", pos: [3.2, 3.2, 18.5], look: [0.5, 4.1, -2.4] },
-  { id: "forward", milestone: true, pos: [6.8, 2.6, 13], look: [1.2, 4.2, -3] },
-  { id: "orbit-shape", pos: [13.8, 3.1, 8.5], look: [0.6, 4.6, -2.4] },
-  { id: "side", milestone: true, pos: [17.2, 4.1, -3.6], look: [0, 5.0, -2] },
-  { id: "rise-shape", pos: [11, 10.5, 15], look: [0, 3.2, -2] },
-  { id: "elevated", milestone: true, pos: [-9, 17.5, 17], look: [0.5, 0.6, -2.5] },
-  { id: "return-shape", milestone: true, pos: [-5.4, 8.2, 22.5], look: [0, 3.6, -2] },
-  { id: "return", milestone: true, ...ESTABLISH },
-  { id: "approach-shape", pos: [0, 4.8, 9.5], look: [0, 5.3, -2] },
+  { id: "meadow-shape", pos: [3.6, 3.2, 18.2], look: [0.2, 4.2, -2.4] },
+  { id: "shore-shape", pos: [9.4, 2.7, 11.6], look: [-1.6, 4.4, -3.6] },
+  { id: "remembered", milestone: true, pos: [13.2, 2.6, 7.6], look: [-3.2, 4.5, -4.6] },
+  { id: "return-shape", pos: [8.6, 3.6, 15.4], look: [-0.6, 4.9, -2.6] },
+  { id: "stage", milestone: true, pos: [0, 4.5, 15.5], look: [0, 6.3, -2] },
+  { id: "approach", pos: [0, 5.4, 9.5], look: [0, 5.4, -2] },
   // through the ring's opening (it stands at z = -2) and out behind it
   { id: "beyond", milestone: true, pos: [0, 5.4, -6.5], look: [0, 5.4, -15] },
 ];
@@ -184,50 +199,40 @@ export function cameraKeyU(id, keys = CAMERA_KEYS) {
 }
 
 /*
- * The master timeline, in timeline units out of TIMELINE_LENGTH. Camera
- * moves between milestones; holds let a heading read with the camera
- * settled. Headings: [in-start, in-end, out-start, out-end].
+ * The master timeline, in timeline units out of TIMELINE_LENGTH. The camera
+ * never holds: each move begins where the last one ends, easing through the
+ * thought's view while its words read. Headings: [in-start, in-end, out-start,
+ * out-end], kept apart so one thought has gone before the next forms.
  */
-export const TIMELINE_LENGTH = 139;
+export const TIMELINE_LENGTH = 89;
 
 export const CAMERA_SEGMENTS = [
   // [from milestone id, to milestone id, start, end, ease]
-  ["establish", "forward", 6, 21, "sine.inOut"],
-  ["forward", "side", 27, 42, "sine.inOut"],
-  ["side", "elevated", 48, 63, "sine.inOut"],
-  ["elevated", "return-shape", 68, 81, "sine.inOut"],
-  ["return-shape", "return", 86, 99, "sine.inOut"],
-  ["return", "beyond", 107, 128.2, "power3.in"],
+  ["establish", "remembered", 4, 28, "sine.inOut"],
+  ["remembered", "stage", 28, 52, "sine.inOut"],
+  // a moment facing the ring while the last words read, then through it
+  ["stage", "beyond", 54, 80, "power2.in"],
 ];
 
 export const HEADING_SCHEDULE = [
-  { in: null, out: [4, 9] }, // the opening, on screen from the start; then the services
-  { in: [15, 20], out: [25, 29] },
-  { in: [36, 41], out: [46, 50] },
-  { in: [57, 62], out: [66, 70] },
-  { in: [76, 81], out: [84, 88] },
-  { in: [94, 99], out: [103, 107] },
+  { in: null, out: [5, 10] }, // the first thought, on screen from the start
+  { in: [20, 26], out: [33, 37] },
+  { in: [44, 50], out: [58, 62] },
 ];
 
 /*
  * The formation's shapes along the journey (formations.js) and when each turns
- * into the next: as one service's words dissolve, until the next one's have
- * formed. The box is the opening's; the last
- * service's ring faces the camera, which flies through its opening: there is no
- * other shape after it. Each service has its own shape:
- *   Digital Marketing  icosahedron     Web Development  torus knot
- *   Video Creation     octahedron      Logo Design      tube
- *   Label Design       torus
- * ("crown" - the logo's, crownShape.js - can stand in for "box".)
+ * into the next: as one thought's words dissolve, until the next one's have
+ * formed. The last thought's ring faces the camera, which flies through its
+ * opening: there is no other shape after it. Each thought has its own shape:
+ *   01  icosahedron     02  torus knot     03  torus
+ * ("crown" - the logo's, crownShape.js - or "box" can stand in for the first.)
  */
-export const JOURNEY_FORMS = ["box", "icosahedron", "torusKnot", "octahedron", "tube", "torus"];
+export const JOURNEY_FORMS = ["icosahedron", "torusKnot", "torus"];
 export const LAST_FORM = JOURNEY_FORMS.length - 1;
 export const FORM_SCHEDULE = [
-  [5, 19],
-  [26, 40],
-  [47, 61],
-  [67, 80],
-  [85, 98],
+  [11, 25],
+  [38, 49],
 ];
 // its own pace: at most this many shapes a second, easing over smoothTime (s)
 export const FORM_PACE = { pace: 0.9, smoothTime: 0.2 };
@@ -310,16 +315,16 @@ export const HEADING_STOPS = HEADING_SCHEDULE.map(({ in: forms, out }) => {
 // The headings' own pace (vaporText.js: the liquid reveal), s: revealing and
 // taking away follow the scroll, but never faster than this, however quickly
 // the camera arrives.
-export const HEADING_REVEAL = { form: 1.3, dissolve: 0.8 };
+export const HEADING_REVEAL = { form: 0.9, dissolve: 0.6 };
 // how strongly the liquid bends the letters on their way in and out (1 = as designed)
 export const HEADING_DISTORTION = 1;
 
-export const APPROACH = { start: 116, end: 127 }; // the ring loosens, its glow grows
+export const APPROACH = { start: 70, end: 79 }; // the ring loosens, its glow grows
 // the flash that gives way to the Services section. From `covered` on it clears
 // by itself, the page waiting beneath it (lib/journeyScroll.js) ...
 // `paper`: the colour it fills the screen with - Services' own (globals.css:
 // --color-surface), so there the section is simply uncovered
-export const FLASH = { start: 123.2, covered: 128.2, fadeEnd: 139, paper: "#cecfc9" };
+export const FLASH = { start: 75, covered: 80, fadeEnd: 89, paper: "#cecfc9" };
 // everywhere a scroll gesture comes to rest, in order: the headings (by their
 // index), then Services, once the flash has cleared onto it
 const SERVICES_STOP = { from: FLASH.fadeEnd, to: FLASH.fadeEnd, at: FLASH.fadeEnd };
@@ -331,15 +336,18 @@ export const JOURNEY_STOPS = [...HEADING_STOPS.map((stop, heading) => ({ ...stop
 // flash alike, so they never drift apart. In timeline units (the journey is
 // TIMELINE_LENGTH long) and seconds:
 //
-// Tuned to answer like the rest of the page, where Lenis alone smooths the
-// scroll: the same input should carry the journey about as many screens, as
-// promptly, as it carries a regular section. One unit is 6svh of scroll
-// (hero.css: --hero-unit), so 10 units/s = 0.6 screens/s; an
-// ordinary mouse wheel asks for ~13 units/s and repeated hard touchpad flicks
-// for ~20 on average; the limits below only hold back what exceeds that.
+// Tuned for a continuous, unhurried journey: it follows the scroll smoothly
+// (a damped, delta-time-aware spring), never stops between thoughts, and
+// never runs ahead of what can be taken in. One unit is 8svh of scroll
+// (hero.css: --hero-unit), so 10 units/s = 0.8 screens/s; an ordinary mouse
+// wheel asks for ~10 units/s and a hard touchpad flick for ~15 units. Slow and
+// ordinary scrolling are followed directly; faster input is carried at the
+// stages' own pace, and what exceeds the lead is dropped, so a single hard
+// gesture moves the journey on by about one thought, never past all three.
 //   smoothTime - the spring's settle time: a steady, slow scroll is trailed
 //                by about speed x smoothTime, easing out of rest and into it
-//                (Lenis's own trail on regular sections is ~0.18 s)
+//                (a little longer than Lenis's ~0.18 s on regular sections:
+//                the journey glides after the scroll)
 //   maxAccel / maxDecel - units/s^2: starts, stops and turns are gradual
 //   maxJerk    - units/s^3: the acceleration itself builds and fades
 //                gradually, so every change of pace eases in and out
@@ -368,16 +376,16 @@ export const JOURNEY_STOPS = [...HEADING_STOPS.map((stop, heading) => ({ ...stop
 //                (touch, keyboard or scrollbar can outrun the hold at the
 //                end): the playhead finishes the flash instead of trailing
 export const HERO_PLAYHEAD = {
-  smoothTime: 0.22,
-  maxAccel: 60,
-  maxDecel: 90,
-  maxJerk: 600,
-  speed: { text: 18, read: 21, camera: 24, approach: 17, opens: 4.5, clears: 7 },
+  smoothTime: 0.32,
+  maxAccel: 36,
+  maxDecel: 55,
+  maxJerk: 360,
+  speed: { text: 9, read: 10.5, camera: 13, approach: 11, opens: 4.5, clears: 7 },
   // the limit eases between stages over this many units, not in a step,
   // and its remaining corners are rounded over `rounding` units
-  blend: 2.5,
-  rounding: 2,
-  maxLag: 13,
+  blend: 3,
+  rounding: 2.5,
+  maxLag: 10, // (more than the flash's fade, FLASH.covered..fadeEnd: from Services a scroll back up must reach under it)
   catchUp: 2,
 };
 

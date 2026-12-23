@@ -10,6 +10,7 @@
 // To add a shape: add it to SHAPES, then name it in JOURNEY_FORMS (config.js).
 
 import { CROWN } from "./crownShape.js";
+import { runSteps } from "./steps.js";
 
 const TAU = Math.PI * 2;
 
@@ -311,11 +312,21 @@ export function packSurface(n, edge) {
  * the index in `to` for each point of `from` (both flat xyz).
  */
 export function matchPoints(from, to, n) {
+  return runSteps(matchPointsSteps(from, to, n));
+}
+
+/** matchPoints, pausing (yield) every so many points sorted: hero-scene/steps.js */
+function* matchPointsSteps(from, to, n) {
   const a = Uint32Array.from({ length: n }, (_, i) => i);
   const b = a.slice();
   const result = new Uint32Array(n);
   const stack = [0, n];
+  let work = 0;
   while (stack.length) {
+    if (work > 16384) {
+      work = 0;
+      yield;
+    }
     const hi = stack.pop();
     const lo = stack.pop();
     if (hi - lo === 1) {
@@ -344,6 +355,7 @@ export function matchPoints(from, to, n) {
     select(a, from, axis, lo, hi - 1, mid);
     select(b, to, axis, lo, hi - 1, mid);
     stack.push(lo, mid, mid, hi);
+    work += hi - lo;
   }
   return result;
 }
@@ -377,6 +389,11 @@ function select(ids, points, axis, lo, hi, k) {
  * marked `surfaceOnly` spreads them all as one family, on its surface.
  */
 export function shapeTargets(name, beads, groups) {
+  return runSteps(shapeTargetsSteps(name, beads, groups));
+}
+
+/** shapeTargets, pausing (yield) as it goes: hero-scene/steps.js */
+export function* shapeTargetsSteps(name, beads, groups) {
   const shape = SHAPES[name];
   const pose = posed(shape);
   const total = groups.reduce((s, c) => s + c, 0);
@@ -409,8 +426,11 @@ export function shapeTargets(name, beads, groups) {
       from[i * 3] = x;
       from[i * 3 + 1] = cl * y - sl * z;
       from[i * 3 + 2] = sl * y + cl * z;
+      if ((i & 255) === 255) yield;
     }
-    const pair = matchPoints(from, surface, count);
+    yield;
+    const pair = yield* matchPointsSteps(from, surface, count);
+    yield;
     const normal = [0, 0, 0];
     for (let i = 0; i < count; i++) {
       const s = pair[i] * 3;
@@ -430,6 +450,7 @@ export function shapeTargets(name, beads, groups) {
       data[at + 1] = ay + (py - ay) * k;
       data[at + 2] = az + (pz - az) * k;
       data[at + 3] = packSurface(normal, places[c + 6]);
+      if ((i & 511) === 511) yield;
     }
     start += count;
   }

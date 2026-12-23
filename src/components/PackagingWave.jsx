@@ -7,6 +7,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { workSlides } from "@/carousel/workData";
 import { lenisStore } from "@/lib/lenis";
 import { pacedReveal } from "@/lib/revealPacing";
+import { projectSrcSet } from "@/lib/projectImages";
 import RollingText from "./RollingText";
 import CornerDownRightIcon from "./icons/CornerDownRightIcon";
 import "./packaging-wave.css";
@@ -202,6 +203,9 @@ export default function PackagingWave() {
           <ol className="packaging-list">
             {PIECES.map((piece, i) => {
               const { box, image } = cropStyle(piece);
+              // the picture's width on screen (packaging-wave.css: the piece's height
+              // times its shape, widened by the crop), so srcset picks the copy it needs
+              const sizes = `calc(min(${piece.height}vh, ${(76 / box).toFixed(2)}vw, 40rem) * ${(box / (piece.crop?.w ?? 1)).toFixed(4)})`;
               return (
                 <li
                   className="packaging-piece"
@@ -212,6 +216,8 @@ export default function PackagingWave() {
                     <div className="packaging-frame">
                       <img
                         src={piece.src}
+                        srcSet={projectSrcSet(piece.src) || undefined}
+                        sizes={sizes}
                         alt={`${piece.title}: ${piece.deliverables.join(", ").toLowerCase()}`}
                         style={image}
                         loading="lazy"

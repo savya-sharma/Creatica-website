@@ -28,6 +28,7 @@
 
 import gsap from "gsap";
 import { frameNow } from "@/lib/frameClock";
+import { whenIdle } from "@/lib/whenIdle";
 import { paintText } from "@/lib/paintText";
 
 const VERT = /* glsl */ `#version 300 es
@@ -154,6 +155,10 @@ function compile(gl, vert, frag) {
  * @param options.after - the overlay is inserted right after this element
  * @param options.distortion - how strongly the liquid bends the letters (1 = as designed)
  * @param options.reveal - { form, dissolve }: seconds a block takes at least
+ * @param options.ready - its WebGL is set up once this resolves (at once without):
+ *   a context made while the GPU is busy (as it is while the page loads) holds
+ *   the main thread until the GPU gets to it. Until then the blocks keep their
+ *   state, and the DOM text stands in (as it does for a lost context)
  * @returns {VaporText | null} null where WebGL2 is unavailable
  */
 export function createVaporText(stage, blocks, options = {}) {
@@ -165,31 +170,18 @@ export function createVaporText(stage, blocks, options = {}) {
 }
 
 class VaporText {
-  constructor(stage, blocks, { after = null, reveal = { form: 0, dissolve: 0 }, maxDpr = 1.5, distortion = 1 } = {}) {
+  constructor(stage, blocks, { after = null, reveal = { form: 0, dissolve: 0 }, maxDpr = 1.5, distortion = 1, ready = null } = {}) {
+    if (typeof window.WebGL2RenderingContext !== "function") throw new Error("webgl2");
     const canvas = document.createElement("canvas");
     canvas.className = "hero-vapor";
     canvas.setAttribute("aria-hidden", "true");
-    const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
-    if (!gl) throw new Error("webgl2");
-    this.gl = gl;
+    this.gl = null; // (attach())
     this.canvas = canvas;
     this.stage = stage;
     this.maxDpr = maxDpr;
     this.distortion = distortion;
     this.reveal = reveal;
     this.last = 0;
-    this.type = compile(gl, VERT, LIQUID_FRAG);
-    this.parallel = gl.getExtension("KHR_parallel_shader_compile");
-
-    this.quad = gl.createVertexArray();
-    gl.bindVertexArray(this.quad);
-    const quadBuffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(0); // aPos (bound before linking)
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.bindVertexArray(null);
-    this.buffers = [quadBuffer];
 
     // per block: the progress the timeline tweens (p, linear) and an intro
     // factor (q, the first heading's entrance), both 0..1; `linear` follows p
@@ -232,12 +224,40 @@ class VaporText {
     (document.fonts?.ready ?? Promise.resolve()).then(this.relayout);
     this.ticking = false;
     this.setActive(true);
+    Promise.resolve(ready).then(() => this.attach());
+  }
+
+  // its context, program and quad
+  attach() {
+    if (this.disposed || this.gl || this.lost) return;
+    const gl = this.canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false });
+    if (!gl) {
+      this.lost = true; // the DOM text, as for a lost context
+      this.apply();
+      return;
+    }
+    this.gl = gl;
+    this.type = compile(gl, VERT, LIQUID_FRAG);
+    this.parallel = gl.getExtension("KHR_parallel_shader_compile");
+
+    this.quad = gl.createVertexArray();
+    gl.bindVertexArray(this.quad);
+    const quadBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); // aPos (bound before linking)
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+    this.buffers = [quadBuffer];
+    if (this.view) this.relayout(); // (laid out already: its textures now)
   }
 
   // the program, once the driver has finished it: false while it is still
-  // compiling; a failure falls back to the DOM text (as a lost context does)
+  // compiling (or not yet begun); a failure falls back to the DOM text (as a
+  // lost context does)
   linked() {
     const t = this.type;
+    if (!t) return false;
     if (t.uniforms) return true;
     const gl = this.gl;
     if (this.parallel && !gl.getProgramParameter(t.program, this.parallel.COMPLETION_STATUS_KHR)) return false;
@@ -301,13 +321,40 @@ class VaporText {
     this.view = [box.width, box.height];
     this.canvas.width = Math.max(1, Math.round(box.width * dpr));
     this.canvas.height = Math.max(1, Math.round(box.height * dpr));
-    for (const block of this.blocks) this.raster(block, box, dpr);
+    // the blocks on screen (or on their way) drawn now; the rest one at a
+    // time in idle moments (rasterLater), or as soon as one is wanted
+    for (const block of this.blocks) block.stale = true;
+    for (const block of this.blocks) if (this.wanted(block)) this.raster(block, box, dpr);
+    this.rasterLater();
     this.drewLast = true; // redraw
+  }
+
+  wanted(block) {
+    return block.state.p > 0 || block.shown > 0;
+  }
+
+  rasterLater() {
+    if (this.cancelIdle || this.disposed || !this.gl) return;
+    this.cancelIdle = whenIdle(() => {
+      this.cancelIdle = null;
+      if (this.disposed) return;
+      // (not before the program is read: that read would wait for the uploads)
+      if (!this.lost && !this.linked()) {
+        this.rasterLater();
+        return;
+      }
+      const block = this.blocks.find((b) => b.stale);
+      if (!block) return;
+      this.raster(block, this.stage.getBoundingClientRect(), this.dpr);
+      this.rasterLater();
+    }, 1000);
   }
 
   /** Draws a block's text into its texture, exactly as the DOM lays it out. */
   raster(block, box, dpr) {
     const gl = this.gl;
+    if (!gl) return; // (attach() draws it)
+    block.stale = false;
     const el = block.el;
     const title = el.querySelector(".hero-title") ?? el;
     const em = parseFloat(getComputedStyle(title).fontSize) || 48;
@@ -366,6 +413,10 @@ class VaporText {
     const now = frameNow(tickerFrame);
     this.advance(this.last ? Math.min(0.1, (now - this.last) / 1000) : 0);
     this.last = now;
+    // (a block wanted before its idle moment came)
+    for (const block of this.blocks) {
+      if (block.stale && this.wanted(block)) this.raster(block, this.stage.getBoundingClientRect(), this.dpr);
+    }
     this.apply();
     if (this.lost || !this.view || !this.linked()) return;
     const drawing = this.blocks.filter((b) => {
@@ -409,6 +460,7 @@ class VaporText {
     if (this.disposed) return;
     this.setActive(false);
     this.disposed = true;
+    this.cancelIdle?.();
     this.resizeObserver.disconnect();
     document.fonts?.removeEventListener?.("loadingdone", this.onFonts);
     const gl = this.gl;
@@ -417,10 +469,12 @@ class VaporText {
       block.el.style.visibility = "";
       if (block.texture) gl.deleteTexture(block.texture);
     }
-    this.buffers.forEach((b) => gl.deleteBuffer(b));
-    gl.deleteVertexArray(this.quad);
-    gl.deleteProgram(this.type.program);
-    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    if (gl) {
+      this.buffers.forEach((b) => gl.deleteBuffer(b));
+      gl.deleteVertexArray(this.quad);
+      gl.deleteProgram(this.type.program);
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+    }
     this.canvas.remove();
   }
 }

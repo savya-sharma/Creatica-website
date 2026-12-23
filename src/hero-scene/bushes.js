@@ -44,6 +44,7 @@ import { NEAR_SIZE, POND, WATER_LEVEL, pondDistance } from "./field.js";
 import { createRandom, smoothstep } from "./noise.js";
 import { LIGHTING_GLSL, OUTPUT_GLSL, SHARED_UNIFORMS_GLSL, WIND_GLSL } from "./glsl.js";
 import { PALETTE, SCENE_LAYERS } from "./config.js";
+import { loadPhotoTexture } from "./photoTexture.js";
 
 const fract = (x) => x - Math.floor(x);
 
@@ -270,7 +271,7 @@ const tilt = (axis, side, angle) => norm(add(axis.map((c) => c * Math.cos(angle)
  *   f2   - distance along a twig from where it leaves its branch
  *   p1, p2 - the side branch's and twig's own wind phases
  */
-function growShrub(form, seed, leafBudget) {
+function* growShrub(form, seed, leafBudget) {
   const random = createRandom(seed);
   const range = ([a, b]) => a + random() * (b - a);
   const count = ([a, b]) => Math.floor(a + random() * (b - a + 1));
@@ -386,6 +387,7 @@ function growShrub(form, seed, leafBudget) {
     const start = [out[0] * r0, -0.06, out[2] * r0];
     const dir = tilt([0, 1, 0], out, range(form.spread) * DEG);
     grow(0, start, dir, form.length * (0.7 + random() * 0.45), 0.018 + random() * 0.008, { path: 0, f1: 0, p1: 0, p2: 0 });
+    yield;
   }
 
   // rescale: crown 1 high, root at the origin
@@ -413,6 +415,7 @@ function growShrub(form, seed, leafBudget) {
     halfZ = Math.max(halfZ, Math.abs(l.p[2]));
   }
 
+  yield;
   // self-shading: how deep in the crown each leaf / piece of wood sits,
   // against the outermost leaf in its direction from the crown's heart
   const A = 14;
@@ -440,6 +443,7 @@ function growShrub(form, seed, leafBudget) {
   for (const l of leaves) l.ao = depth(l.p);
   for (const w of wood) for (const pt of w.points) pt.ao = depth(pt.p) * 0.85;
 
+  yield;
   // random order, so any prefix is an even thinning (LOD)
   for (let i = leaves.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
@@ -813,17 +817,19 @@ function loadTextures(quality, uniforms, anisotropy, owned) {
   const loader = new THREE.TextureLoader();
   const small = quality.name !== "high";
   const maps = [
-    ["tLeaf", `leaf_albedo${small ? "_512" : ""}.png`, true, false],
+    ["tLeaf", `leaf_albedo${small ? "_512" : ""}.webp`, true, false], // (WebP copy of the PNG: scripts/optimize-scene-textures.mjs)
     ["tLeafNormal", `leaf_normal${small ? "_512" : ""}.jpg`, false, false],
     ["tBark", "bark_albedo.jpg", true, true],
     ["tBarkNormal", "bark_normal.jpg", false, true],
   ];
+  // (the leaf atlas has alpha: three's own loader; the opaque maps decoded
+  // off the main thread, photoTexture.js)
+  const load = (file) => (file.endsWith(".jpg") ? loadPhotoTexture(`${TEXTURE_BASE}${file}`) : loader.loadAsync(`${TEXTURE_BASE}${file}`));
   return Promise.all(
     maps.map(([uniform, file, color, repeat]) =>
-      loader
-        .loadAsync(`${TEXTURE_BASE}${file}`)
+      load(file)
         // a dropped request must not leave this visit with the placeholder
-        .catch(() => loader.loadAsync(`${TEXTURE_BASE}${file}`))
+        .catch(() => load(file))
         .then((texture) => {
           texture.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
           if (repeat) texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
@@ -851,7 +857,7 @@ export const BUSH_PALETTES = {
  * @param grid - the height grid (for the ground's slope under each shrub)
  * @returns {{ group, meshes, updateLod, geometries, materials, ready, dispose, setPalette }}
  */
-export function createBushes(quality, shared, bushes, grid, anisotropy = 4) {
+export function* createBushes(quality, shared, bushes, grid, anisotropy = 4) {
   const placeholders = [placeholderTexture(255, 255, 255, 0), placeholderTexture(128, 128, 255, 255), placeholderTexture(90, 82, 78, 255)];
   const [clear, flatNormal, plain] = placeholders;
   const palette = BUSH_PALETTES.white;
@@ -895,7 +901,11 @@ export function createBushes(quality, shared, bushes, grid, anisotropy = 4) {
   const ready = loadTextures(quality, { ...leafUniforms, ...woodUniforms }, anisotropy, textures);
 
   // every form grown once; each shrub takes a form its kind allows
-  const forms = FORMS.map((form, i) => ({ form, ...growShrub(form, 811 + i * 97, quality.bushLeaves ?? 2400), list: [] }));
+  const forms = [];
+  for (let i = 0; i < FORMS.length; i++) {
+    const form = FORMS[i];
+    forms.push({ form, ...(yield* growShrub(form, 811 + i * 97, quality.bushLeaves ?? 2400)), list: [] });
+  }
   for (const b of bushes) {
     const options = forms.filter((f) => f.form.kinds.includes(b.kind ?? 1));
     options[Math.floor(fract(b.seed * 7.31) * options.length)].list.push(b);
@@ -908,6 +918,7 @@ export function createBushes(quality, shared, bushes, grid, anisotropy = 4) {
   const parts = [];
   for (const f of forms) {
     if (!f.list.length) continue;
+    yield;
     const roots = new Float32Array(f.list.length * 4);
     const scales = new Float32Array(f.list.length * 4);
     const params = new Float32Array(f.list.length * 4);

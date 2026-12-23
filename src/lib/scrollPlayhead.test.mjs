@@ -6,6 +6,10 @@ import assert from "node:assert/strict";
 import { createPlayhead } from "./scrollPlayhead.js";
 import { FLASH, HEADING_SCHEDULE, HERO_PLAYHEAD, TIMELINE_LENGTH, heroSpeedLimit } from "../hero-scene/config.js";
 
+test("from Services, a scroll back up can always reach under the flash", () => {
+  assert.ok(HERO_PLAYHEAD.maxLag > FLASH.fadeEnd - FLASH.covered);
+});
+
 const make = () =>
   createPlayhead({
     length: TIMELINE_LENGTH,
@@ -97,14 +101,15 @@ test("a single wheel notch is answered promptly", () => {
   assert.ok(t <= 0.2, `first visible motion after ${t} s`);
 });
 
-test("an ordinary mouse wheel is followed in full, and settles as promptly as the page", () => {
-  // 13 units/s (0.78 screens/s) for 2.5 s: no input may be held back
+test("an ordinary mouse wheel is followed in full, and settles promptly", () => {
+  // 10 units/s (0.8 screens/s at 8svh a unit) for 2.5 s: no input may be held back
   const p = make();
-  const samples = run(60, 4.5, (t) => 2 + Math.min(2.5, t) * 13, p);
-  const lead = Math.max(...samples.filter((s) => s.t < 2.5).map((s) => 2 + 13 * s.t - s.x));
+  const samples = run(60, 4.5, (t) => 2 + Math.min(2.5, t) * 10, p);
+  const lead = Math.max(...samples.filter((s) => s.t < 2.5).map((s) => 2 + 10 * s.t - s.x));
   assert.ok(lead < HERO_PLAYHEAD.maxLag, `lead ${lead}`);
-  const settled = samples.find((s) => s.x >= 34.5 - 0.65).t - 2.5; // 98% there
-  assert.ok(settled < 0.7, `settles after ${settled} s`);
+  const settled = samples.find((s) => s.x >= 27 - 0.5).t - 2.5; // 98% there
+  // (a little longer than the page's own ~0.5 s: the journey glides after the scroll)
+  assert.ok(settled < 0.85, `settles after ${settled} s`);
 });
 
 test("a slow scroll is followed closely, not held back", () => {
@@ -167,7 +172,7 @@ test("the flash takes its time, both ways", () => {
   assert.ok(timeBetween(down, FLASH.covered, FLASH.fadeEnd - 0.5) > 1.2, "clearing");
   const p = make();
   p.jump(TIMELINE_LENGTH);
-  const up = run(60, 10, () => 100, p);
+  const up = run(60, 10, () => FLASH.start - 23, p);
   const at = (x) => up.find((s) => s.x <= x).t;
   assert.ok(at(FLASH.covered) > 1.2 && at(FLASH.start) - at(FLASH.covered) > 0.9);
 });
@@ -195,7 +200,7 @@ test("arriving at a target never bounces back, whatever the frame timing", () =>
   const p = make();
   for (const hz of [60, 90, 120]) {
     for (let k = 0; k < 200; k++) {
-      const from = random() * 110;
+      const from = random() * (TIMELINE_LENGTH - 29);
       const to = Math.max(0, from + (random() * 2 - 1) * 20);
       const dir = Math.sign(to - from);
       p.jump(from);

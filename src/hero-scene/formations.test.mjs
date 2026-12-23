@@ -15,9 +15,9 @@ for (let i = 0; i < N; i++) {
 }
 const beads = { directions, layers: new Array(N).fill(1) };
 
-test("every journey shape exists, the box opens the intro, a ring closes it", () => {
+test("every journey shape exists, a ring closes the intro", () => {
   for (const name of JOURNEY_FORMS) assert.ok(name === "sphere" || SHAPES[name], name);
-  assert.deepEqual(JOURNEY_FORMS, ["box", "icosahedron", "torusKnot", "octahedron", "tube", "torus"]);
+  assert.deepEqual(JOURNEY_FORMS, ["icosahedron", "torusKnot", "torus"]);
   assert.equal(FORM_SCHEDULE.length, LAST_FORM);
 });
 

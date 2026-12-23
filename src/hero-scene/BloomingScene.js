@@ -5,11 +5,12 @@
 import * as THREE from "three";
 import gsap from "gsap";
 import { cappedPixelRatio } from "@/lib/renderQuality";
+import { compileQuietly, gpuFinished } from "@/lib/gpuCompile";
 import { frameNow } from "@/lib/frameClock";
 import { introOpening } from "@/lib/preloader";
 import { createFormFollower } from "./formations.js";
 import { FORM_PACE, KEY_DIRECTION, PALETTE, SCENE_LAYERS, SUN_DIRECTION } from "./config.js";
-import { NEAR_SIZE, VORTEX_CENTER, createHeightGrid, heightAt, rockLayout } from "./field.js";
+import { NEAR_SIZE, VORTEX_CENTER, createHeightGridSteps, heightAt, rockLayout } from "./field.js";
 import { createCameraRig } from "./cameraRig.js";
 import { createDepthTexture, createSky, createTerrain, skyUniforms } from "./landscape.js";
 import { bakeGroundLight, createNoiseTexture } from "./lightBake.js";
@@ -22,14 +23,23 @@ import { createParticles } from "./particles.js";
 import { createPost } from "./post.js";
 import { ResolutionGovernor } from "./resolutionGovernor.js";
 import { createQualityLog } from "./diagnostics.js";
+import { yieldToMain } from "./steps.js";
 
 const MIN_CLEARANCE = 1.05; // metres the camera keeps above the ground
 const LANDSCAPE_FOV = 42; // vertical, degrees
 const PORTRAIT_HFOV = 50; // horizontal field portrait screens try to keep
+// portrait screens set the words under the formation, not beside it: the
+// camera looks this far (0..1) back toward the formation (a little below its
+// middle, so it stands above the words) from the path's off-centre target
+const PORTRAIT_CENTRE = 0.8;
+const PORTRAIT_AIM = new THREE.Vector3(VORTEX_CENTER.x, VORTEX_CENTER.y - 1.6, VORTEX_CENTER.z); // (= the opening view's own target)
 const MAX_FOV = 70;
 const APPROACH_FOV_BOOST = 16; // the final rush widens the lens a little
 const INTRO_ZOOM = 0.14; // how much larger it stands behind the entry loader, until that has opened
+const COMPILE_SLICE_MS = 8; // the longest the program set-up holds the main thread at once
 const TEXTURE_WAIT_MS = 5000; // the first frame waits this long at most for the rock maps
+const NEEDS_RENDERER = Symbol("needs renderer"); // (yielded by _buildSteps where it first does)
+
 const WIND_DIRECTION = [0.87, -0.49];
 
 const smoothstep = (e0, e1, x) => {
@@ -73,9 +83,14 @@ export class BloomingScene {
    * @param {object} quality - a QUALITY tier from config.js
    * @param {{ pointerParallax?: boolean, diagnostics?: boolean, onContextLost?: () => void }} options
    *   diagnostics: log the rendering configuration (diagnostics.js)
+   *   deferBuild: build nothing yet - buildInSteps() does it, a piece at a time
+   *   whenGpu: () => Promise - buildInSteps() waits for it before making the
+   *     renderer (its WebGL context), which the build first needs part-way
+   *     through: a context made while the GPU is busy holds the main thread
+   *     until the GPU gets to it (lib/introLoader/gpuSettled.js)
    *   onContextLost: the GPU context is gone; the owner replaces the scene
    */
-  constructor(container, quality, { pointerParallax = false, diagnostics = false, onContextLost } = {}) {
+  constructor(container, quality, { pointerParallax = false, diagnostics = false, deferBuild = false, whenGpu = null, onContextLost } = {}) {
     this.container = container;
     // a copy: the debug panel may tune it live without touching the tier
     this.quality = { ...quality };
@@ -95,6 +110,7 @@ export class BloomingScene {
     // set by the debug panel's free camera (OrbitControls); null = the path
     this.debugControls = null;
     this.state = { u: 0, approach: 0, glow: 0, form: 0 };
+    this.view = null; // the journey; or a fixed viewpoint (setView)
     this.form = createFormFollower(FORM_PACE);
     this.running = false;
     this.prepared = false; // nothing is drawn before prepare() has compiled it
@@ -112,22 +128,8 @@ export class BloomingScene {
     this._target = new THREE.Vector3();
     this._center = new THREE.Vector3(VORTEX_CENTER.x, VORTEX_CENTER.y, VORTEX_CENTER.z);
 
-    const renderer = new THREE.WebGLRenderer({
-      // the HDR target multisamples itself (post.js); the canvas only ever
-      // receives the finished image
-      antialias: false,
-      powerPreference: "high-performance",
-      stencil: false,
-    });
-    renderer.toneMapping = THREE.AgXToneMapping;
-    renderer.toneMappingExposure = 0.92;
-    renderer.info.autoReset = false; // a frame is several passes: counted together
-    renderer.setClearColor(new THREE.Color(PALETTE.hazeCool));
-    renderer.domElement.className = "hero-scene-canvas";
-    renderer.domElement.setAttribute("aria-hidden", "true");
-    container.appendChild(renderer.domElement);
-    this.renderer = renderer;
-    this.post = createPost(renderer, quality);
+    this._renderer = null; // (the renderer getter)
+    this._whenGpu = whenGpu;
     this._formationColor = new THREE.Color(PALETTE.bloomLight);
 
     this.onContextLost = onContextLost;
@@ -137,7 +139,6 @@ export class BloomingScene {
       this._report?.("context lost");
       this.onContextLost?.();
     };
-    renderer.domElement.addEventListener("webglcontextlost", this._onContextLost);
 
     if (pointerParallax) {
       this._onPointerMove = (event) => {
@@ -160,10 +161,68 @@ export class BloomingScene {
     };
     this._watchDpr();
 
-    this._build();
-    this.resize();
     this._tick = this._tick.bind(this);
-    if (diagnostics) {
+    this._diagnostics = diagnostics;
+    this.built = false;
+    if (!deferBuild) {
+      const steps = this._buildSteps();
+      while (!steps.next().done);
+      this._finishBuild();
+    }
+  }
+
+  /**
+   * The build of a deferBuild scene, in slices: the landscape is seconds of
+   * work, done as many short tasks (each about budgetMs) with a pause() between
+   * them, so the page and the entry loader keep answering meanwhile - or in a
+   * visitor's idle moments on another page (sceneStore.js).
+   * @param {() => Promise<void>} pause
+   * @param {number} budgetMs - how long a slice may run before it pauses
+   */
+  async buildInSteps(pause, budgetMs = 0) {
+    const steps = this._buildSteps();
+    let start = performance.now();
+    for (let step = steps.next(); !step.done; step = steps.next()) {
+      if (step.value === NEEDS_RENDERER && this._whenGpu && !this._renderer) {
+        await this._whenGpu();
+      } else if (performance.now() - start < budgetMs) continue;
+      else await pause();
+      if (this.disposed) return;
+      start = performance.now();
+    }
+    this._finishBuild();
+  }
+
+  // made at its first use, part-way through the build (whenGpu)
+  get renderer() {
+    if (!this._renderer) this._makeRenderer();
+    return this._renderer;
+  }
+
+  _makeRenderer() {
+    const renderer = new THREE.WebGLRenderer({
+      // the HDR target multisamples itself (post.js); the canvas only ever
+      // receives the finished image
+      antialias: false,
+      powerPreference: "high-performance",
+      stencil: false,
+    });
+    renderer.toneMapping = THREE.AgXToneMapping;
+    renderer.toneMappingExposure = 0.92;
+    renderer.info.autoReset = false; // a frame is several passes: counted together
+    renderer.setClearColor(new THREE.Color(PALETTE.hazeCool));
+    renderer.domElement.className = "hero-scene-canvas";
+    renderer.domElement.setAttribute("aria-hidden", "true");
+    this.container.appendChild(renderer.domElement);
+    this._renderer = renderer;
+    this.post = createPost(renderer, this.quality);
+    renderer.domElement.addEventListener("webglcontextlost", this._onContextLost);
+  }
+
+  _finishBuild() {
+    this.built = true;
+    this.resize();
+    if (this._diagnostics) {
       this._report = createQualityLog(this);
       this._onVisibility = () => this._report(`tab ${document.visibilityState}`);
       document.addEventListener("visibilitychange", this._onVisibility);
@@ -176,7 +235,8 @@ export class BloomingScene {
    * the new container, its context loss reported to the new owner. It is
    * already prepared; it draws again once started.
    */
-  adopt(container, { onContextLost } = {}) {
+  adopt(container, { onContextLost, view = null } = {}) {
+    this.setView(view);
     this.container = container;
     container.appendChild(this.renderer.domElement);
     this.onContextLost = onContextLost;
@@ -186,15 +246,27 @@ export class BloomingScene {
     this.renderFrame(0);
   }
 
+  /**
+   * A fixed viewpoint in the same world instead of the journey (the Contact
+   * page: config.js CONTACT_VIEW), or null for the journey. A view shows the
+   * land alone: the formation, its motes and its light are put away.
+   * @param {{ pos: number[], look: number[], drift?: number } | null} view
+   */
+  setView(view) {
+    this.view = view ?? null;
+    if (this.view) this.state = { u: 0, approach: 0, glow: 0, form: 0 };
+    if (this.groups) this.groups.particles.visible = !this.view;
+  }
+
   /** Set aside between visits: stopped, its canvas out of the page, nothing drawn. */
   park() {
     this.stop();
     this.onContextLost = null;
-    this.renderer.domElement.remove();
+    this._renderer?.domElement.remove();
   }
 
   get contextLost() {
-    return this.renderer.getContext().isContextLost();
+    return !!this._renderer?.getContext().isContextLost();
   }
 
   _watchDpr() {
@@ -203,7 +275,8 @@ export class BloomingScene {
     this._dprQuery.addEventListener("change", this._onDprChange);
   }
 
-  _build() {
+  // the build, in pieces (each yield is a pause for buildInSteps)
+  *_buildSteps() {
     const { quality } = this;
     const sky = skyUniforms();
     const noiseTexture = createNoiseTexture(128);
@@ -229,26 +302,34 @@ export class BloomingScene {
 
     // the field sampled once on the near terrain's vertices; everything that
     // sits on the ground reads it
-    const grid = createHeightGrid(NEAR_SIZE, quality.terrainSegments);
+    const grid = yield* createHeightGridSteps(NEAR_SIZE, quality.terrainSegments);
+    yield;
     const half = NEAR_SIZE / 2;
     const groundAt = (x, z) => (Math.abs(x) < half && Math.abs(z) < half ? grid.height(x, z) : heightAt(x, z));
     const layout = rockLayout();
     const pathPoints = this.rig.samples(180);
+    yield;
     const bushes = bushLayout(quality, grid, layout, pathPoints);
-    const bake = bakeGroundLight(grid, [...layout, ...bushCasters(bushes)], quality.groundBake);
+    yield;
+    const bake = yield* bakeGroundLight(grid, [...layout, ...bushCasters(bushes)], quality.groundBake);
     shared.tGround.value = bake.texture;
     shared.uGroundRect.value.copy(bake.rect);
+    yield;
 
-    const terrain = createTerrain(quality, shared, grid);
+    const terrain = yield* createTerrain(quality, shared, grid);
+    yield;
     const skyMesh = createSky(quality, shared, sky);
-    const depthTexture = createDepthTexture(quality.name === "high" ? 320 : 192);
+    const depthTexture = yield* createDepthTexture(quality.name === "high" ? 320 : 192);
     const water = createWater(quality, shared, sky, depthTexture);
     const mist = createMist(quality, shared);
-    const rocks = createRocks(quality, shared, layout, this.renderer, groundAt);
-    const anisotropy = Math.min(quality.name === "high" ? 8 : 4, this.renderer.capabilities.getMaxAnisotropy());
-    const vegetation = createVegetation(quality, shared, layout, grid, pathPoints, bushes, anisotropy);
+    yield;
     const clock = { value: 0 }; // the formation's
-    const particles = createParticles(quality, this.rig.samples(64), shared, clock);
+    const particles = yield* createParticles(quality, this.rig.samples(64), shared, clock);
+    yield NEEDS_RENDERER; // (all before this is the CPU's alone)
+    const rocks = yield* createRocks(quality, shared, layout, this.renderer, groundAt);
+    yield;
+    const anisotropy = Math.min(quality.name === "high" ? 8 : 4, this.renderer.capabilities.getMaxAnisotropy());
+    const vegetation = yield* createVegetation(quality, shared, layout, grid, pathPoints, bushes, anisotropy);
 
     this.groups.environment.add(skyMesh, terrain.far, terrain.near, water.mesh, mist.group);
     this.groups.vegetation = vegetation.group;
@@ -313,12 +394,96 @@ export class BloomingScene {
     try {
       // compiled for the target they are drawn to: that decides whether a
       // program tone maps
-      this.renderer.setRenderTarget(this.post.target);
-      const materials = this.renderer.compileAsync(this.scene, this.camera);
-      this.renderer.setRenderTarget(null);
+      // Setting a program up is itself main-thread work (the shader's source,
+      // the GL calls): a part of the scene at a time, with a pause between
+      // (compile() takes every material, hidden or not - a view's formation too)
+      const parts = [];
+      for (const group of this.scene.children) parts.push(...(group.children.length ? group.children : [group]));
+      // (setting programs up asks the GPU for answers: not while it is still
+      // working through what came before)
+      const gl = this.renderer.getContext();
+      await gpuFinished(gl);
+      if (this.disposed) return;
+      const compiling = [];
+      let slice = performance.now();
+      for (const part of parts) {
+        this.renderer.setRenderTarget(this.post.target);
+        compiling.push(compileQuietly(this.renderer, part, this.camera, this.scene));
+        this.renderer.setRenderTarget(null);
+        if (performance.now() - slice > COMPILE_SLICE_MS) {
+          await yieldToMain();
+          if (this.disposed) return;
+          slice = performance.now();
+        }
+      }
+      const materials = Promise.all(compiling);
       await Promise.all([materials, this.post.compile?.(), this.particles.forces.prepare(this.renderer, this.camera)]);
+      if (this.disposed) return;
+      // each program's uniforms and attributes read now, while the GPU has
+      // nothing queued: read after a draw, the query would wait for it
+      await gpuFinished(gl);
+      if (this.disposed) return;
+      slice = performance.now();
+      for (const program of this.renderer.info.programs) {
+        program.getUniforms();
+        program.getAttributes();
+        if (performance.now() - slice > COMPILE_SLICE_MS) {
+          await yieldToMain();
+          if (this.disposed) return;
+          slice = performance.now();
+        }
+      }
+      // every texture uploaded ahead of the first frame, one at a time with a
+      // pause between, instead of all at once inside it
+      const textures = new Set();
+      this.scene.traverse((object) => {
+        for (const { value } of Object.values(object.material?.uniforms ?? {})) {
+          for (const texture of Array.isArray(value) ? value : [value]) if (texture?.isTexture) textures.add(texture);
+        }
+      });
+      slice = performance.now();
+      for (const texture of textures) {
+        this.renderer.initTexture(texture);
+        if (performance.now() - slice > COMPILE_SLICE_MS) {
+          await yieldToMain();
+          if (this.disposed) return;
+          slice = performance.now();
+        }
+      }
+      // A program's first use still finishes some of its set-up (more so on
+      // some GPU layers): each part drawn once on its own, unseen, so the first
+      // real frame doesn't pay for them all at once. Nothing here asks the GPU
+      // anything (the queries were made above), so no call waits on it; the
+      // first real frame comes once it has finished (gpuFinished)
+      const shown = parts.map((part) => part.visible);
+      try {
+        slice = performance.now();
+        for (let k = 0; k < parts.length; k++) {
+          if (!shown[k]) continue;
+          parts.forEach((part, j) => (part.visible = j === k));
+          this.renderer.setRenderTarget(this.post.target);
+          this.renderer.render(this.scene, this.camera);
+          this.renderer.setRenderTarget(null);
+          if (performance.now() - slice > COMPILE_SLICE_MS) {
+            parts.forEach((part, j) => (part.visible = shown[j]));
+            await yieldToMain();
+            if (this.disposed) return;
+            slice = performance.now();
+          }
+        }
+      } finally {
+        parts.forEach((part, j) => (part.visible = shown[j]));
+      }
+      await gpuFinished(gl);
+      if (this.disposed) return;
+      // and the pond's reflection, its own pass
+      if (this.tuning.reflection) {
+        this.water.updateReflection(this.renderer, this.scene, this.camera, this.vegetation.reflection);
+        await gpuFinished(gl);
+        if (this.disposed) return;
+      }
     } catch {
-      // compileAsync is an optimisation only; the first render compiles anyway
+      // (compiling ahead is an optimisation only; the first render compiles anyway)
     }
     if (this.disposed) return;
     this.prepared = true;
@@ -360,8 +525,22 @@ export class BloomingScene {
   }
 
   _applyCamera(dt) {
-    const { camera, state, rig, pointer } = this;
-    rig.sample(state.u, this._pos, this._target);
+    const { camera, state, rig, pointer, view } = this;
+    if (view) {
+      this._pos.fromArray(view.pos);
+      this._target.fromArray(view.look);
+      // a slow sideways drift, so the place is lived in rather than a still
+      const drift = (view.drift ?? 0) * Math.sin(this.elapsed * 0.06);
+      const sideX = this._target.z - this._pos.z;
+      const sideZ = this._pos.x - this._target.x;
+      const side = drift / Math.hypot(sideX, sideZ);
+      this._pos.x += sideX * side;
+      this._pos.z += sideZ * side;
+      this._target.x += sideX * side * 0.4;
+      this._target.z += sideZ * side * 0.4;
+    } else {
+      rig.sample(state.u, this._pos, this._target);
+    }
 
     // a gentle drift toward the pointer, fading out for the final approach
     // (exponential: the same feel at any frame rate)
@@ -375,7 +554,8 @@ export class BloomingScene {
     }
     // portrait screens: the same path, dollied in toward what it looks at,
     // so the formation keeps its presence in a narrow frame
-    if (this.portraitDolly < 1) {
+    if (this.portraitDolly < 1 && !view) {
+      this._target.lerp(PORTRAIT_AIM, PORTRAIT_CENTRE * sway);
       const k = 1 - (1 - this.portraitDolly) * sway;
       this._pos.sub(this._target).multiplyScalar(k).add(this._target);
     }
@@ -397,7 +577,7 @@ export class BloomingScene {
     const fov = this.baseFov + APPROACH_FOV_BOOST * state.approach * state.approach;
     // enlarged about the exact centre of the picture (the camera itself never
     // moves for it), and exactly 1 once the loader is open
-    const zoom = 1 + INTRO_ZOOM * (1 - introOpening.value);
+    const zoom = view ? 1 : 1 + INTRO_ZOOM * (1 - introOpening.value);
     if (Math.abs(fov - this.currentFov) > 0.01 || zoom !== camera.zoom) {
       this.currentFov = fov;
       camera.fov = fov;
@@ -427,6 +607,7 @@ export class BloomingScene {
     particles.uniforms.approach.value = state.approach;
     const ball = particles.setForm(this.form.step(state.form, dt, Math.min(1, state.approach * 4)));
     this.water.glow.value = state.glow;
+    const formation = this.view ? 0 : 1; // (a view shows the land alone)
 
     if (this.debugControls) {
       this.debugControls.update();
@@ -443,10 +624,10 @@ export class BloomingScene {
     this.vegetation.updateLod(this.camera.position);
     // the formation's light on the land pulses with its breathing and swells
     // on the approach
-    shared.uFormationLight.value.copy(this._formationColor).multiplyScalar(tuning.formationLight * (1 + 0.12 * Math.sin(this.warpedTime * 0.38) + state.glow * 0.8));
+    shared.uFormationLight.value.copy(this._formationColor).multiplyScalar(formation * tuning.formationLight * (1 + 0.12 * Math.sin(this.warpedTime * 0.38) + state.glow * 0.8));
     this.renderer.info.reset();
     // the cursor stirs the formation until the camera flies into it
-    particles.forces.step(this.renderer, this.camera, this.pointer, Math.max(0, 1 - state.approach * 4), dt);
+    if (formation) particles.forces.step(this.renderer, this.camera, this.pointer, Math.max(0, 1 - state.approach * 4), dt);
     if (tuning.reflection) this.water.updateReflection(this.renderer, this.scene, this.camera, this.vegetation.reflection);
     this._draw();
   }
@@ -478,7 +659,7 @@ export class BloomingScene {
   }
 
   resize() {
-    if (this.disposed) return;
+    if (this.disposed || !this.built) return;
     // no size while the page is being taken away: keep the last real one
     if (this._sizeKey && !(this.container.clientWidth && this.container.clientHeight)) return;
     const width = Math.max(1, this.container.clientWidth);
@@ -525,17 +706,24 @@ export class BloomingScene {
       window.removeEventListener("pointermove", this._onPointerMove);
       document.documentElement.removeEventListener("pointerleave", this._onPointerLeave);
     }
-    this.renderer.domElement.removeEventListener("webglcontextlost", this._onContextLost);
-    for (const item of this._disposables) item.dispose();
-    this.particles.forces.dispose();
-    this.water.dispose();
-    this.post.dispose();
-    this.vegetation.group.traverse((obj) => obj.isInstancedMesh && obj.dispose());
-    this.rocks.dispose();
-    this.vegetation.dispose();
-    this.scene.clear();
-    this.renderer.dispose();
-    if (!this.renderer.getContext().isContextLost()) this.renderer.forceContextLoss();
-    this.renderer.domElement.remove();
+    // (stopped before the build made its renderer: there is none to free)
+    const renderer = this._renderer;
+    renderer?.domElement.removeEventListener("webglcontextlost", this._onContextLost);
+    this.post?.dispose();
+    // (stopped part-way through buildInSteps: nothing of it has reached the
+    // GPU yet, and the context goes below)
+    if (this.built) {
+      for (const item of this._disposables) item.dispose();
+      this.particles.forces.dispose();
+      this.water.dispose();
+      this.vegetation.group.traverse((obj) => obj.isInstancedMesh && obj.dispose());
+      this.rocks.dispose();
+      this.vegetation.dispose();
+      this.scene.clear();
+    }
+    if (!renderer) return;
+    renderer.dispose();
+    if (!renderer.getContext().isContextLost()) renderer.forceContextLoss();
+    renderer.domElement.remove();
   }
 }

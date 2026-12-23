@@ -11,10 +11,10 @@ export const INTRO_CONFIG = {
   askEveryLoad: true,
 
   // -- the button and the count -------------------------------------------------
-  wordsDelay: 0.25, // seconds before they appear
+  wordsDelay: 0.15, // seconds before they appear
   countTop: 95, // the count waits short of this until the page is ready (count.js)
-  countPace: 5200, // ms: the larger, the slower it gets there
-  countFinishMs: [500, 1500], // then on to 100, in at least / at most this long
+  countPace: 3800, // ms: the larger, the slower it gets there
+  countFinishMs: [350, 1000], // then on to 100, in at least / at most this long
 
   // -- readiness (each signal resolves on its own deadline if it stalls) ---
   signalTimeoutMs: 6000,
@@ -32,9 +32,9 @@ export const INTRO_CONFIG = {
   emergeDuration: 1.4, // (a festival's own scene: seconds, plain colour -> its picture)
 
   // -- the opening -----------------------------------------------------------
-  gatherDuration: 0.45, // seconds: the surface round the tear starts to fold
-  revealDuration: 3, // seconds, from the click: from the centre out past the corners
-  quickRevealDuration: 1.4,
+  gatherDuration: 0.35, // seconds: the surface round the tear starts to fold
+  revealDuration: 2.4, // seconds, from the click: from the centre out past the corners
+  quickRevealDuration: 1.1,
   // under way at once, an even pace, and a soft landing for the scene behind
   revealEase: (t) => 0.55 * t + 0.45 * Math.sin((t * Math.PI) / 2),
   roughness: 0.55, // how far the tear strays from a circle
