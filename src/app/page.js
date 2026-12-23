@@ -4,7 +4,6 @@ import Brands from "@/components/Brands";
 import PackagingWave from "@/components/PackagingWave";
 import ProjectEnquiry from "@/components/ProjectEnquiry";
 import Services from "@/components/Services";
-import ServiceEnquiry from "@/components/enquiry/ServiceEnquiry";
 import Work from "@/components/Work";
 import Testimonial from "@/components/Testimonial";
 
@@ -18,14 +17,8 @@ export default function Home() {
           <Services />
         </Hero>
         <Manifesto />
-<<<<<<< HEAD
-        <Services />
-        {/* the site's one enquiry form - every enquiry CTA leads here */}
-        <ServiceEnquiry />
-=======
         <PackagingWave />
         <ProjectEnquiry />
->>>>>>> e8b5194 (new-version)
       </div>
     </>
   );

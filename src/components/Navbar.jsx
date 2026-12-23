@@ -398,11 +398,7 @@ export default function Navbar() {
           >
             <div className="nav-menu-inner">
               <ul className="nav-menu-list">
-<<<<<<< HEAD
-                {MENU_LINKS.map((link) => {
-=======
                 {MENU_LINKS.map((link, index) => {
->>>>>>> e8b5194 (new-version)
                   const current = isCurrentLink(link.href, pathname);
                   return (
                     <li key={link.href} className="nav-menu-item">
@@ -414,16 +410,11 @@ export default function Navbar() {
                         {...scrambleHoverProps}
                       >
                         <span className="nav-menu-reveal">
-<<<<<<< HEAD
-                          <span className="nav-menu-current-dot" aria-hidden="true" />
-                          <span className="scramble-target">{link.label}</span>
-=======
                           <span className="nav-menu-index" aria-hidden="true">
                             ({String(index + 1).padStart(3, "0")})
                           </span>
                           <span className="scramble-target">{link.label}</span>
                           <CornerDownRightIcon />
->>>>>>> e8b5194 (new-version)
                         </span>
                       </Link>
                     </li>

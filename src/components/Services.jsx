@@ -5,113 +5,14 @@ import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
-<<<<<<< HEAD
-import { onLenisReady } from "@/lib/lenis";
-import EnquiryButton from "./enquiry/EnquiryButton";
-=======
 import { SERVICES } from "@/data/services";
 import { ENQUIRY_ID, enquireAbout } from "@/lib/enquiryPick";
 import { pacedReveal } from "@/lib/revealPacing";
 import RollingText from "./RollingText";
 import CornerDownRightIcon from "./icons/CornerDownRightIcon";
->>>>>>> e8b5194 (new-version)
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 
-<<<<<<< HEAD
-// `tier` sets each entry's weight in the index: "featured" (Web Development,
-// the studio's strongest capability) leads, "primary" carries the main group,
-// "secondary" sits as a compact pair beneath them
-const SERVICES = [
-  {
-    title: "Digital Marketing",
-    tier: "primary",
-    statement:
-      "Strategic campaigns designed to build awareness, reach the right audience, and drive growth.",
-    capabilities: [
-      "Meta, Google & Snapchat Ads",
-      "Brand Awareness Campaigns",
-      "Campaign Insights & Performance Analytics",
-      "Ad Campaign Setup & Management",
-      "Retargeting Campaigns",
-      "Static Creative Design",
-    ],
-    delivery: "15–20 Days",
-  },
-  {
-    title: "Web Development",
-    tier: "featured",
-    statement: "Creative digital experiences built from concept to launch.",
-    capabilities: [
-      "Creative Direction & Visual Concept",
-      "UX/UI Design",
-      "Custom Website Development",
-      "Responsive Design",
-      "Interactive Animations & Micro-interactions",
-      "Product / Service Presentation",
-      "Social Media & Third-party Integration",
-      "Testing, Optimization & Deployment",
-    ],
-    delivery: "3–4 Weeks",
-  },
-  {
-    title: "Video Creation",
-    tier: "primary",
-    statement:
-      "Visual storytelling created to communicate your brand with impact.",
-    capabilities: [
-      "Creative Concept & Direction",
-      "Storyboard & Visual Planning",
-      "Product-focused Videos",
-      "Social Media Content",
-      "Motion Graphics & Transitions",
-      "Video Editing",
-    ],
-    delivery: "15–20 Days",
-  },
-  {
-    title: "Logo Design",
-    tier: "secondary",
-    statement: "Distinctive identities designed around your brand's character.",
-    capabilities: [
-      "Brand & Business Research",
-      "2–4 Initial Logo Concepts",
-      "Creative Direction",
-      "Logo Refinement",
-      "Brand Identity Creation",
-      "High-resolution Final Files",
-    ],
-    delivery: "2–4 Days",
-  },
-  {
-    title: "Label Design",
-    tier: "secondary",
-    statement: "Packaging visuals designed to make your product stand out.",
-    capabilities: [
-      "Product & Market Research",
-      "Creative Label Direction",
-      "2 Premium Design Concepts",
-      "Typography & Visual Hierarchy",
-      "Product Mockup Presentation",
-      "Design Refinement",
-      "Print-ready Files",
-    ],
-    delivery: "3–5 Days",
-  },
-];
-
-const MARQUEE_TEXT = "Start your story";
-
-// tuning for the scroll-driven push: a normal scroll produces a gentle
-// nudge, a fast flick produces a stronger one, but velocity is always
-// clamped so an aggressive wheel/trackpad burst can't send the strip flying
-const VELOCITY_SCALE = 14; // lenis's per-frame scroll delta -> track px/sec
-const MAX_VELOCITY = 900; // px/sec clamp fed into InertiaPlugin
-const INERTIA_RESISTANCE = 300; // higher = decelerates and settles sooner
-
-const REVEAL_START = "top 80%";
-=======
->>>>>>> e8b5194 (new-version)
 
 // What the studio does: the first thing after the intro, uncovered in place as
 // its flash clears (Hero.jsx). A large statement at the top left, the services
@@ -245,23 +146,6 @@ export default function Services() {
                     </a>
                   </div>
                 </div>
-<<<<<<< HEAD
-
-                <dl className="service-delivery" data-fade>
-                  <dt className="service-label no-select">Delivery</dt>
-                  <dd>{service.delivery}</dd>
-                </dl>
-
-                <EnquiryButton
-                  className="service-enquire no-select"
-                  service={service.title}
-                  aria-label={`Discuss this service: ${service.title}`}
-                  data-fade
-                >
-                  Discuss this service
-                </EnquiryButton>
-=======
->>>>>>> e8b5194 (new-version)
               </div>
             </li>
           );
