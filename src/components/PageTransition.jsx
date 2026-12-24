@@ -186,7 +186,8 @@ export default function PageTransition() {
         if (!state.next.pop) {
           // (called back mid-reveal, the new page is still held)
           if (!ctrl.visible) motion.take();
-          await ctrl.cover(state.next.from);
+          // (quicker on the way Home: its scene is built under the cover)
+          await ctrl.cover(state.next.from, state.next.path === "/" ? config.homeCoverDuration : undefined);
           if (disposed) return;
           // never navigate under a partial cover
           if (!ctrl.covered) continue;
@@ -210,7 +211,7 @@ export default function PageTransition() {
 
         motion.take(true);
         motion.enter(0);
-        await ctrl.reveal();
+        await ctrl.reveal(target.path === "/" ? config.homeRevealDuration : undefined);
         if (!state.next) showPage();
       }
       state.running = false;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { CONTACT_VIEW, CONTACT_VIEW_CLOSE } from "@/hero-scene/config";
+import { CONTACT_VIEW_CLOSE } from "@/hero-scene/config";
 import {
   claimWarmingScene,
   hasWebGL2,
@@ -15,7 +15,7 @@ import { onPreloaderDone } from "@/lib/preloader";
 import { whenNoTransition } from "@/lib/pageCurtain";
 
 // The Contact page's picture: the home page's 3D world (hero-scene/), seen from
-// another place in it (config.js CONTACT_VIEW; on a phone, CONTACT_VIEW_CLOSE) - the land, the pond, the grass
+// another place in it (config.js CONTACT_VIEW_CLOSE, on every screen) - the land, the pond, the grass
 // and the rocks, without the formation. It is the very same scene, renderer and
 // all: the one a visit to the home page kept, or warmed on this page
 // (hero-scene/sceneStore.js), or built here and kept for the home page in turn.
@@ -44,9 +44,8 @@ export default function ContactScene() {
     let ready = false;
     let inView = true;
     const stops = [];
-    // across the whole screen (stacked above the form): the close-up view
-    const pickView = () => (host.clientWidth >= window.innerWidth * 0.9 ? CONTACT_VIEW_CLOSE : CONTACT_VIEW);
-    let view = pickView();
+    // down in the meadow, the same on every screen
+    const view = CONTACT_VIEW_CLOSE;
 
     // only on screen, in a visible tab; reduced motion keeps one still frame
     const sync = () => {
@@ -148,11 +147,6 @@ export default function ContactScene() {
     visibility.observe(host);
     const resize = new ResizeObserver(() => {
       // (a turned phone, a resized window: the layout may have changed)
-      const next = pickView();
-      if (next !== view) {
-        view = next;
-        if (scene) scene.setView(view);
-      }
       scene?.resize();
     });
     resize.observe(host);

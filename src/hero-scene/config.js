@@ -83,9 +83,13 @@ export const QUALITY = {
     mistLayers: 1,
     reflection: false,
     reflectionScale: 0,
-    groundCover: 0.35,
-    lodNear: 20,
-    lodFar: 58,
+    // the soil under the clumps shaded nearly as closely as the high tier's,
+    // so what shows between the sparser blades reads as sward, not bare ground
+    groundCover: 0.9,
+    // full density over the shores and hillsides the journey frames (25-45 m
+    // off), not only the nearest 20 m, before it thins
+    lodNear: 34,
+    lodFar: 70,
     skyOctaves: 3,
   },
 };
@@ -147,18 +151,10 @@ export const PALETTE = {
 };
 
 // sun low on the horizon behind the formation, slightly right (view 01)
-// The Contact page's viewpoint in the same world (components/ContactScene.jsx):
-// from the south-west shore, north-east across the pond: the low sun and its
-// path on the water to the left, the tor to the right - the land the journey
-// only passes at its edge. drift: metres of slow sideways sway.
-export const CONTACT_VIEW = {
-  pos: [-12, 3.2, 15],
-  look: [12, 3.4, -18],
-  drift: 0.8,
-};
-// ... and where the scene is a band across the whole screen, above the form (a
-// phone): down in the meadow on the west shore, facing the low sun, the hill
-// to the left - near enough that the grass reads blade by blade
+// The Contact page's viewpoint in the same world (components/ContactScene.jsx),
+// on every screen: down in the meadow on the west shore, facing the low sun,
+// the hill to the left - near enough that the grass reads blade by blade.
+// drift: metres of slow sideways sway.
 export const CONTACT_VIEW_CLOSE = {
   pos: [-15.5, 2.0, 10.5],
   look: [-12.5, 3.2, -20],

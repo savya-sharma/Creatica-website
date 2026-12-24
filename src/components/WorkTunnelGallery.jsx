@@ -53,7 +53,7 @@ export default function WorkTunnelGallery() {
   }, [store]);
 
   return (
-    <section className="work-tunnel" aria-labelledby="work-tunnel-title">
+    <section className="work-tunnel" aria-labelledby="work-tunnel-title" data-open={selected ? "" : undefined}>
       <h1 id="work-tunnel-title" className="sr-only">
         Work
       </h1>

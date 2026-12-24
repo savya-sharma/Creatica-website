@@ -98,6 +98,19 @@ export const PROFILES = {
     roll: 0,
     lane: 0.12,
     texture: 512,
+    // an open project, on a phone: framed by a narrower view than the
+    // walk's 92 degrees (whose width made the work small, under half the
+    // screen), as wide as the screen allows, the neighbours let go of
+    // (merged over FOCUS)
+    focus: { fov: 62, frameWidth: 0.86, frameHeight: 0.7, widen: 0 },
+    // its name: a taller strip than PLACEMENT.label's, set larger, on a
+    // finer canvas (px wide) - read under a screen-wide image, and no wider
+    // than a packaging image (PLACEMENT.fill), so it stays on screen with it
+    label: { width: 0.74, height: 0.12, gap: 0.04 },
+    nameCanvas: 1536,
+    // and its image sharpened while it is open: a copy as fine as it is
+    // drawn on screen, up to this longest side (px), the walk's 512 back on Exit
+    sharp: 1280,
   },
 };
 

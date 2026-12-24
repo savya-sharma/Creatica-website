@@ -250,7 +250,7 @@ export class BloomingScene {
 
   /**
    * A fixed viewpoint in the same world instead of the journey (the Contact
-   * page: config.js CONTACT_VIEW), or null for the journey. A view shows the
+   * page: config.js CONTACT_VIEW_CLOSE), or null for the journey. A view shows the
    * land alone: the formation, its motes and its light are put away.
    * @param {{ pos: number[], look: number[], drift?: number } | null} view
    */

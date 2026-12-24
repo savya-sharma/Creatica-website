@@ -1385,24 +1385,14 @@ body:has(> .intro) .site-fluid {
   margin: 0;
 }
 
-/* (Garamond italic reads small beside the monospace these links were sized
-   for: a step up) */
 .site-footer-col a,
 .site-footer-col p,
 .site-footer-col button {
   font-family: "Apply", serif;
-  font-size: 0.95rem;
+  font-size: 0.8rem;
   font-weight: 300;
   line-height: 1.6;
   color: var(--color-surface);
-}
-
-/* the hover scramble's symbols are far wider than Garamond's letters: drawn
-   smaller, a scrambling link keeps about its own width instead of jumping
-   (and pushing its arrow) on every hover */
-.site-footer-col .scramble-char {
-  font-size: 0.6em;
-  line-height: 1;
 }
 
 .site-footer-col button {

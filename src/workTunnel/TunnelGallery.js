@@ -7,6 +7,7 @@ import { createTravel } from "./travel";
 import { tunnelVertex, tunnelFragment, panelVertex, panelFragment } from "./shaders";
 import { placementsBetween, anchorAt, fitFor, boxesFor, rhythmOf } from "./placement";
 import { DEFAULT_CATEGORY, WORK_CATEGORIES } from "./categories";
+import { projectImageFor } from "@/lib/projectImages";
 import {
   PRIORITY,
   bumpImage,
@@ -602,10 +603,12 @@ export class TunnelGallery {
   focusPose({ placement, boxes }) {
     const profile = this.profile;
     const { square, size } = profile;
+    // a profile may frame its open works its own way (config.js: mobile)
+    const F = profile.focus ? { ...FOCUS, ...profile.focus } : FOCUS;
     const s = placement.s - this.base;
     const side = placement.surface === "right" ? 1 : -1;
     const aspect = this.camera.aspect;
-    const tanV = Math.tan((this.baseFov * Math.PI) / 360);
+    const tanV = Math.tan((Math.min(this.baseFov, F.fov ?? this.baseFov) * Math.PI) / 360);
     const tanH = tanV * aspect;
     const w = boxes.group[0] * placement.scale;
     const h = boxes.group[1] * placement.scale;
@@ -613,17 +616,17 @@ export class TunnelGallery {
     // same wall): their near edges and a little more, round the wall's curve
     // (the turn's angle; the outer wall curves towards the camera, the inner away)
     const wall = profile.radius + (side * size) / 2;
-    const turn = this.rhythm[placement.surface].spacing / profile.radius - ((w * square) / 2 - FOCUS.peek * square) / wall;
+    const turn = this.rhythm[placement.surface].spacing / profile.radius - ((w * square) / 2 - F.peek * square) / wall;
     const across = wall * Math.sin(turn);
     const toward = side * wall * (1 - Math.cos(turn));
-    const back = Math.max((w * square) / 2 / tanH / FOCUS.frameWidth, (h * square) / 2 / tanV / FOCUS.frameHeight, across / tanH + toward);
-    const distance = Math.min(size - FOCUS.clearance, Math.max(FOCUS.nearest, back));
+    const back = Math.max((w * square) / 2 / tanH / F.frameWidth, (h * square) / 2 / tanV / F.frameHeight, F.widen ? across / tanH + toward : 0);
+    const distance = Math.min(size - F.clearance, Math.max(F.nearest, back));
     const lat = side * (size / 2 - distance);
     // where the tunnel is too narrow to stand back far enough (a large work,
     // a narrow screen), the view widens instead, so the work is never cut -
-    // and a little, as far as FOCUS.widen, to keep the neighbours in view
-    const beside = Math.min(tanV * FOCUS.widen, across / Math.max(0.1, distance - toward) / aspect);
-    const needV = Math.max(tanV, beside, (w * square) / 2 / distance / FOCUS.frameWidth / aspect, (h * square) / 2 / distance / FOCUS.frameHeight);
+    // and a little, as far as F.widen, to keep the neighbours in view
+    const beside = Math.min(tanV * F.widen, across / Math.max(0.1, distance - toward) / aspect);
+    const needV = Math.max(tanV, beside, (w * square) / 2 / distance / F.frameWidth / aspect, (h * square) / 2 / distance / F.frameHeight);
     const fov = Math.min(110, (Math.atan(needV) * 360) / Math.PI);
     const height = placement.height;
 
@@ -784,27 +787,12 @@ export class TunnelGallery {
         forgetImage(url);
         forgetImage(item.src);
         if (this.disposed) return;
-        const crop = item.crop || { x: 0, y: 0, w: 1, h: 1 };
-        const sw = image.naturalWidth * crop.w;
-        const sh = image.naturalHeight * crop.h;
-        const longest = textureSizeFor(this.profile, this.lowPower);
-        const scale = Math.min(1, longest / Math.max(sw, sh));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(sw * scale));
-        canvas.height = Math.max(1, Math.round(sh * scale));
-        const ctx = canvas.getContext("2d");
-        ctx.imageSmoothingQuality = "high";
-        ctx.drawImage(image, image.naturalWidth * crop.x, image.naturalHeight * crop.y, sw, sh, 0, 0, canvas.width, canvas.height);
-
-        const texture = new THREE.CanvasTexture(canvas);
-        texture.minFilter = THREE.LinearMipmapLinearFilter;
-        texture.anisotropy = this.anisotropy;
-        // uploaded now, one image at a time, not all in the frame they first show
-        if (!this.lost) this.renderer.initTexture(texture);
+        const texture = this.imageTexture(image, item, textureSizeFor(this.profile, this.lowPower));
+        const canvas = texture.image;
         // packaging covering its square, websites in their wide frame; the
         // name under the image, the two centred in their place
         const fit = fitFor(item.category, canvas.width / canvas.height, PLACEMENT);
-        const boxes = boxesFor(fit.size, PLACEMENT.label);
+        const boxes = boxesFor(fit.size, this.profile.label ?? PLACEMENT.label);
         const name = this.nameTexture(item.title);
         const u = this.uniforms;
         entry.texture = texture;
@@ -862,6 +850,62 @@ export class TunnelGallery {
     return entry.loaded;
   }
 
+  // A project's image, cropped and drawn to a texture no longer than `longest`
+  // (px), uploaded now: one image at a time, not all in the frame they first show.
+  imageTexture(image, item, longest) {
+    const crop = item.crop || { x: 0, y: 0, w: 1, h: 1 };
+    const sw = image.naturalWidth * crop.w;
+    const sh = image.naturalHeight * crop.h;
+    const scale = Math.min(1, longest / Math.max(sw, sh));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(sw * scale));
+    canvas.height = Math.max(1, Math.round(sh * scale));
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(image, image.naturalWidth * crop.x, image.naturalHeight * crop.y, sw, sh, 0, 0, canvas.width, canvas.height);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.anisotropy = this.anisotropy;
+    if (!this.lost) this.renderer.initTexture(texture);
+    return texture;
+  }
+
+  // The open project's image, on a profile that sharpens it (config.js
+  // `sharp`): a copy as fine as the work is drawn on this screen, swapped in
+  // once decoded; the walk's own texture comes back on Exit (unsharpen), so
+  // only the one open work ever holds the finer copy.
+  sharpen(entry, item) {
+    const cap = this.profile.sharp;
+    if (!cap || entry.sharp) return;
+    const crop = item.crop || { w: 1, h: 1 };
+    const ratio = this.renderer.getPixelRatio();
+    const longest = Math.min(cap, Math.ceil(Math.max(window.innerWidth, window.innerHeight * 0.7) * ratio));
+    if (longest <= textureSizeFor(this.profile, this.lowPower) * 1.2) return;
+    const url = projectImageFor(item.src, Math.ceil(longest / Math.min(crop.w, crop.h)));
+    const sharp = { url, texture: null };
+    entry.sharp = sharp;
+    decodedImage(url, PRIORITY.view)
+      .then((image) => {
+        forgetImage(url);
+        if (this.disposed || entry.sharp !== sharp) return;
+        sharp.texture = this.imageTexture(image, item, longest);
+        entry.material.uniforms.uMap.value = sharp.texture;
+        this.dirty = true;
+      })
+      .catch(() => {
+        if (entry.sharp === sharp) entry.sharp = null;
+      });
+  }
+
+  unsharpen(entry) {
+    const sharp = entry?.sharp;
+    if (!sharp) return;
+    entry.sharp = null;
+    if (entry.material) entry.material.uniforms.uMap.value = entry.texture;
+    sharp.texture?.dispose();
+    this.dirty = true;
+  }
+
   // a loaded image appears gently (at once with reduced motion)
   fadeImages(dt) {
     for (const entry of this.textures.values()) {
@@ -876,9 +920,9 @@ export class TunnelGallery {
   // uppercase and spaced like its labels, white on clear (the shader inks it),
   // at one size for every project - smaller only if a long name needs it.
   nameTexture(title) {
-    const { width, height } = PLACEMENT.label;
+    const { width, height } = this.profile.label ?? PLACEMENT.label;
     const canvas = document.createElement("canvas");
-    canvas.width = this.lowPower ? 1024 : 1536;
+    canvas.width = this.profile.nameCanvas ?? (this.lowPower ? 1024 : 1536);
     canvas.height = Math.round((canvas.width * height) / width);
     const texture = new THREE.CanvasTexture(canvas);
     texture.minFilter = THREE.LinearMipmapLinearFilter;
@@ -1027,6 +1071,7 @@ export class TunnelGallery {
     const duration = this.reduced ? 0 : FOCUS.duration + FOCUS.farther * Math.min(1, away / 40);
     const focus = { placement, boxes: entry.boxes, k: 0, duration, leaving: false };
     this.focus = focus;
+    this.sharpen(entry, placement.item);
     this.focusTween = gsap.to(focus, {
       k: 1,
       duration,
@@ -1049,6 +1094,7 @@ export class TunnelGallery {
     this.focusTween?.kill();
     this.onSelect?.(null);
     const done = () => {
+      this.unsharpen(this.textures.get(focus.placement.item.id));
       if (this.focus === focus) this.focus = null;
       this.focusTween = null;
       this.dirty = true;
@@ -1098,6 +1144,7 @@ export class TunnelGallery {
       entry.mesh?.dispose();
       entry.texture?.dispose();
       entry.name?.texture.dispose();
+      entry.sharp?.texture?.dispose();
       entry.material?.dispose();
     }
     this.textures.clear();

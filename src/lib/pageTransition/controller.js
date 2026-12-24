@@ -235,9 +235,10 @@ export class SurfaceTransition {
     return (this.visible || this.lost) && u.uFill.value === 1 && u.uOpen.value >= 1;
   }
 
-  async cover(from) {
+  // (duration: seconds, the config's coverDuration unless given)
+  async cover(from, coverDuration = this.config.coverDuration) {
     const u = this.uniforms;
-    const { coverDuration, coverEase } = this.config;
+    const { coverEase } = this.config;
     if (!this.visible && this.needsRatio) {
       this.needsRatio = false;
       this.resize(); // picks up the lower resolution while nothing is shown
@@ -274,9 +275,9 @@ export class SurfaceTransition {
     this.render();
   }
 
-  async reveal() {
+  async reveal(revealDuration = this.config.revealDuration) {
     const u = this.uniforms;
-    const { revealDuration, revealEase } = this.config;
+    const { revealEase } = this.config;
     this.setBlocking(false);
     u.uFill.value = 0;
     u.uOpen.value = 0;

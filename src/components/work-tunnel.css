@@ -12,6 +12,29 @@
   color: var(--color-text);
 }
 
+/* an open work on a phone is framed close (workTunnel/config.js
+   PROFILES.mobile.focus), so the light wall, not the dark green ceiling, can
+   be what lies behind the navbar - whose light colours a portrait screen
+   gives /work (data/workView.js). The ceiling's green, faded in down from the
+   top while a work is open, keeps the logo and menu legible over it. */
+.work-tunnel::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 8.5rem;
+  background: linear-gradient(rgba(7, 47, 51, 0.92), rgba(7, 47, 51, 0.55) 55%, rgba(7, 47, 51, 0)); /* PALETTE.deck */
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+
+@media (max-width: 699px) and (orientation: portrait) {
+  .work-tunnel[data-open]::before {
+    opacity: 1;
+  }
+}
+
 .work-tunnel__stage {
   position: absolute;
   inset: 0;

@@ -22,6 +22,9 @@ export const TRANSITION_CONFIG = {
 
   coverDuration: 0.6, // seconds, spreading over the old page
   revealDuration: 0.9, // seconds, opening onto the new page
+  // ... and on the way Home, quicker: the cover then also waits for its 3D scene
+  homeCoverDuration: 0.4,
+  homeRevealDuration: 0.6,
   // answers the click at once, gathers pace, and eases into the full cover
   coverEase: (t) => 0.2 * t + 0.8 * smooth(t),
   // gives way gently, opens wide, and lands softly
