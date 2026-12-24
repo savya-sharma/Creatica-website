@@ -146,7 +146,7 @@
 }
 
 .hero-heading-label {
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.68rem;
   font-weight: 500;
   letter-spacing: 0.08em;
@@ -248,7 +248,7 @@
 }
 
 .hero-scroll-hint-text {
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.66rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -357,4 +357,10 @@
   .hero-scroll-hint-line::after {
     animation: none;
   }
+}
+
+/* a browser fling up the page stopped at Services (Hero.jsx: stopFling) -
+   only ever for a frame or two */
+html.hero-fling-halt {
+  overflow: hidden;
 }

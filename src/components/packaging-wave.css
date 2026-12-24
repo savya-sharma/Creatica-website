@@ -34,7 +34,7 @@
 }
 
 .packaging .packaging-label {
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.85rem;
   font-weight: 400;
   line-height: 1.2;
@@ -139,7 +139,7 @@
 }
 
 .packaging-number {
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.8rem;
   line-height: 1.6;
   opacity: 0.7;

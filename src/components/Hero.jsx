@@ -684,20 +684,34 @@ export default function Hero({ children }) {
         // a fling of the browser's own, coming up the page, stops at Services
         // (the next gesture there goes on into the intro)
         let lastActual = window.scrollY;
+        let lastLanding = marks.landing;
+        let haltTimer = 0;
+        let haltFrame = 0;
+        // (setting the scroll alone does not end the browser's fling: taking
+        // the page's overflow away for a frame does - a class, never a saved
+        // inline style, so however often it is called the page always gets its
+        // scroll back: two frames on, or by the timer if frames are held up)
+        const release = () => {
+          clearTimeout(haltTimer);
+          cancelAnimationFrame(haltFrame);
+          document.documentElement.classList.remove("hero-fling-halt");
+        };
+        cleanups.push(release);
         const stopFling = (now) => {
           const actual = window.scrollY;
-          const crossed = lastActual >= marks.landing - 1 && actual < marks.landing - 1;
+          // a crossing is the page moving past Services, not Services' place
+          // moving (a resize, a phone's toolbar)
+          const crossed = lastLanding === marks.landing && lastActual >= marks.landing - 1 && actual < marks.landing - 1;
           lastActual = actual;
+          lastLanding = marks.landing;
           if (!crossed || touching || now > flingUntil) return;
           lastActual = marks.landing;
-          // (setting the scroll alone does not end the browser's fling: taking
-          // the page's overflow away for a frame does)
-          const root = document.documentElement;
-          const before = root.style.overflow;
-          root.style.overflow = "hidden";
+          release();
+          document.documentElement.classList.add("hero-fling-halt");
           if (lenisStore.instance) lenisStore.instance.scrollTo(marks.landing, { immediate: true, force: true });
           else window.scrollTo(0, marks.landing);
-          requestAnimationFrame(() => requestAnimationFrame(() => (root.style.overflow = before)));
+          haltFrame = requestAnimationFrame(() => (haltFrame = requestAnimationFrame(release)));
+          haltTimer = setTimeout(release, 250);
         };
 
         // left between two stops (the scrollbar, a resize): on to the nearer

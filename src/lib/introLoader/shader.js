@@ -35,6 +35,7 @@ export const fragmentShader = /* glsl */ `
   uniform float uFill;      // 1: the surface spreads, instead of the opening
   uniform vec3 uColor;      // the atmosphere's heart (round the centre)
   uniform vec3 uDeep;       // ... and its far edges
+  uniform float uDeepStart; // how far out uDeep begins (0: the loader's own falloff)
   uniform vec3 uMist;       // the energy field's tint
   uniform float uAtmos;     // 1: the loader's atmosphere; 0: flat uColor (page transition)
   uniform vec3 uLight;
@@ -78,7 +79,7 @@ export const fragmentShader = /* glsl */ `
   vec3 atmosphere(vec2 p, float t) {
     if (uAtmos < 0.5) return uColor;
     float r = length(p);
-    vec3 col = mix(uColor, uDeep, smoothstep(0.1, 1.9, r));
+    vec3 col = mix(uColor, uDeep, smoothstep(0.1 + uDeepStart, 1.9 + uDeepStart * 0.5, r));
     // the energy field: noise warped by slower noise, drifting
     vec2 q = p * 0.6;
     vec2 warp = vec2(snoise(q + vec2(t * 0.05, -t * 0.04)), snoise(q + vec2(5.2, 1.3) - t * 0.045));

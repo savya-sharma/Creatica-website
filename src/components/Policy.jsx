@@ -552,7 +552,7 @@ export default function Policy({ initialTab = "terms" }) {
 
     // ScrollTrigger measures each section's trigger position using
     // whatever font is painted at the moment it's created. This page's
-    // custom fonts (PP Neue/IBM) can still be swapping in shortly after
+    // custom fonts (PP Neue/Apply) can still be swapping in shortly after
     // that first measurement, especially on a first visit - the resulting
     // reflow shifts every section below the swap point, so their cached
     // "top 75%" pixel offsets no longer line up with the real layout and

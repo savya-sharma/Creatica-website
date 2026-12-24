@@ -12,17 +12,28 @@
   width: 50%;
   height: 100vh;
   overflow: hidden;
+  /* the 3D scene's own light while it loads (its sky, the low sun, the
+     meadow): it fades in from this, never from another picture */
+  background:
+    radial-gradient(70% 40% at 62% 38%, rgba(255, 228, 214, 0.6) 0%, rgba(255, 228, 214, 0) 70%),
+    linear-gradient(180deg, #8f7fc0 0%, #c3a6d4 34%, #b69bd0 44%, #7461b0 58%, #4f3f8e 100%);
 }
 
+/* the image stands in only where the scene can't (no WebGL2, or it failed:
+   ContactScene.jsx marks .contact-left.is-fallback) */
 .contact-left img {
+  display: none;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-/* the home page's 3D world from another viewpoint (ContactScene.jsx), exactly
-   over the <img>; it fades in only once its first frame is drawn, so until
-   then - or without WebGL - the plain image is what shows */
+.contact-left.is-fallback img {
+  display: block;
+}
+
+/* the home page's 3D world from another viewpoint (ContactScene.jsx); it
+   fades in only once its first frame is drawn, over the backdrop above */
 .contact-scene {
   position: absolute;
   inset: 0;
@@ -75,7 +86,7 @@
 
 .contact-subtitle {
   margin: 0 0 3rem;
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.9rem;
   font-weight: 300;
   text-transform: uppercase;
@@ -232,7 +243,7 @@
 
 .contact-form-status {
   margin: 0;
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.85rem;
   font-weight: 300;
   line-height: 1.6;

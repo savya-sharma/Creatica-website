@@ -177,8 +177,8 @@ export class TunnelGallery {
     this.facing = new THREE.Quaternion();
     this.ink = color(PALETTE.deck);
     this.paper = color(PALETTE.paper);
-    // the names are set in the site's mono face, once it has loaded
-    this.fontReady = (document.fonts?.load?.('500 48px "IBM"') ?? Promise.resolve()).catch(() => null);
+    // the names are set in the site's italic face, once it has loaded
+    this.fontReady = (document.fonts?.load?.('italic 48px "Apply"') ?? Promise.resolve()).catch(() => null);
 
     this.travel = createTravel({
       omega: this.reduced ? TRAVEL.reducedOmega : TRAVEL.omega,
@@ -888,7 +888,7 @@ export class TunnelGallery {
       const ctx = canvas.getContext("2d");
       const text = String(title || "").toUpperCase();
       const set = (px) => {
-        ctx.font = `500 ${px}px "IBM", ui-monospace, monospace`;
+        ctx.font = `italic ${px}px "Apply", serif`;
         if ("letterSpacing" in ctx) ctx.letterSpacing = `${(px * 0.16).toFixed(2)}px`;
       };
       let px = canvas.height * 0.36;

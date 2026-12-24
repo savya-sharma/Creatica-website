@@ -56,7 +56,7 @@
 
 .pricing-label {
   margin: 0;
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.72rem;
   font-weight: 400;
   letter-spacing: 0.1em;
@@ -67,7 +67,7 @@
 .pricing-row-number {
   display: block;
   margin-bottom: 0.6rem;
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.75rem;
   color: var(--pricing-muted);
 }
@@ -309,7 +309,7 @@
   content: "+";
   position: absolute;
   left: 0;
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   color: var(--pricing-muted);
 }
 
@@ -334,7 +334,7 @@
   margin: 0;
   padding: 1.25rem 0;
   border-bottom: 1px solid var(--pricing-rule);
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.72rem;
   line-height: 1.5;
   color: var(--pricing-muted);
@@ -452,7 +452,7 @@
   content: counter(pricing-term, decimal-leading-zero);
   position: absolute;
   left: 0;
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.75rem;
   line-height: 1.9;
   color: var(--pricing-muted);
@@ -513,7 +513,7 @@
 .pricing-intro-note {
   max-width: 26rem;
   margin: 0;
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.72rem;
   line-height: 1.5;
   color: var(--pricing-muted);

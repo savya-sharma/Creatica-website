@@ -7,7 +7,12 @@ const smooth = (t) => t * t * (3 - 2 * t);
 export const TRANSITION_CONFIG = {
   enabled: true,
 
-  color: "#cecfc9", // the surface: --color-surface (globals.css)
+  // light where it starts, deepening to dark green towards the screen's
+  // edges, with a purple haze drifting through it
+  color: "#e7e2ef", // the surface round where it starts: a lavender-tinted light
+  deepColor: "#0c3a2f", // ... and far from it: dark green, near --color-text
+  deepStart: 0.6, // how far out the green begins (in short-sides of the screen, roughly)
+  mistColor: "#9a6ae6", // the haze drifting through it
   lightColor: "#b795f5", // the light at its edge, and in the folds' shade
   hotColor: "#fffdff", // its white heart
   roughness: 0.55, // how far the edge strays from a circle

@@ -138,7 +138,7 @@ export default function Footer() {
       </div>
 
       <div className="site-footer-bottom">
-        <span>&copy; 2025-{new Date().getFullYear()}. All rights reserved</span>
+        <span>&copy; 2025. All rights reserved</span>
         <div className="site-footer-bottom-links no-select">
           <Link href="/policy">
             <RollingText>Terms of Services</RollingText>

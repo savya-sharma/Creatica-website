@@ -4,11 +4,6 @@
   src: url("/fonts/AppleRegular.woff2") format("woff2");
 }
 @font-face {
-  font-family: "IBM";
-  src: url("/fonts/IBMPlexMono-Medium-Latin1.woff2") format("woff2");
-  font-weight: 100 900;
-}
-@font-face {
   font-family: "Apply";
   src: url("/fonts/AppleGaramond-Italic.ttf") format("truetype");
   font-style: italic;
@@ -231,7 +226,7 @@ nav[data-over-page]::before {
 
 nav a,
 .nav-tagline {
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.9rem;
   font-weight: 300;
   letter-spacing: 0;
@@ -371,7 +366,10 @@ section {
   color: var(--color-surface);
 }
 
+/* shorter than the screen: the camera comes in to match, so the monitor keeps
+   its size (ManifestoMonitor.jsx: SECTION_SHARE) */
 .manifesto {
+  height: 75svh;
   display: flex;
   flex-direction: column;
   background-color: var(--color-surface);
@@ -393,13 +391,13 @@ section {
   height: 100%;
 }
 
-/* the statement and the brand pills, anchored together over the bottom of
-   the monitor: the statement reads as the caption the pills answer */
+/* the statement, anchored under the monitor as its caption (the monitor
+   cycles through the brands on its own) */
 .manifesto-brands {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 3rem;
+  bottom: 2.5rem;
   z-index: 2;
   display: flex;
   flex-direction: column;
@@ -426,16 +424,6 @@ section {
   color: var(--color-section-bg);
 }
 
-.manifesto-projects {
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
 
 
 
@@ -612,7 +600,7 @@ section {
   z-index: 1;
   padding: 0.42rem 0.75rem;
   border-radius: 999px;
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.85rem;
   line-height: 1.2;
   text-transform: uppercase;
@@ -681,7 +669,7 @@ section {
 }
 
 .service-number {
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 1rem;
   opacity: 0.75;
   transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), color 0.4s ease;
@@ -758,7 +746,7 @@ section {
 
 .service-delivery {
   margin: 0;
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.85rem;
   text-transform: uppercase;
 }
@@ -1155,8 +1143,8 @@ body:has(> .intro) .site-fluid {
 }
 
 /* ---- the site's button -------------------------------------------------------
-   A compact pill of clear slate glass with a slow light inside: the brand names
-   under the monitor (.manifesto-projects) and every other button on the site.
+   A compact pill of clear slate glass with a slow light inside: every button
+   on the site.
    Its whole look is here; a button's own class only places it. The two capsules
    in the navbar (nav-menu.css) are the same glass. */
 .btn-glass {
@@ -1358,7 +1346,7 @@ body:has(> .intro) .site-fluid {
 .site-footer-blurb {
   max-width: 24rem;
   margin: 0;
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.9rem;
   font-weight: 300;
   text-transform: uppercase;
@@ -1376,7 +1364,7 @@ body:has(> .intro) .site-fluid {
 
 .site-footer-col h3 {
   margin: 0 0 0.85rem;
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 1.1rem;
   font-weight: 300;
   text-transform: uppercase;
@@ -1400,7 +1388,7 @@ body:has(> .intro) .site-fluid {
 .site-footer-col a,
 .site-footer-col p,
 .site-footer-col button {
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.8rem;
   font-weight: 300;
   line-height: 1.6;
@@ -1583,12 +1571,13 @@ body:has(> .intro) .site-fluid {
     grid-template-columns: 1fr;
     gap: 2rem;
   }
+}
 
-  /* the monitor's 3D viewport and the button list are siblings (see
-     ManifestoMonitor.jsx) - the section's height shrinks to fit the
-     monitor alone instead of forcing the full viewport height with empty
-     space below. The button list itself is hidden on mobile - the monitor
-     auto-cycles through the brand images instead (see ManifestoMonitor.jsx) */
+@media (max-width: 640px), (max-width: 1000px) and (orientation: portrait) {
+  /* the monitor's 3D viewport and the statement are siblings (see
+     ManifestoMonitor.jsx) - on phones and portrait tablets (FITTED_QUERY
+     there) the section shrinks to fit the monitor and its caption instead
+     of filling the viewport */
   .manifesto {
     height: auto;
     overflow: visible;
@@ -1596,13 +1585,13 @@ body:has(> .intro) .site-fluid {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 1.5rem 0;
+    padding: 1rem 0 0.5rem;
   }
 
   .manifesto-monitor {
     position: relative;
     inset: auto;
-    width: calc(100% - 3rem);
+    width: min(100% - 3rem, 40rem);
     aspect-ratio: 4 / 3;
     flex: none;
   }
@@ -1610,15 +1599,11 @@ body:has(> .intro) .site-fluid {
   /* below the monitor in normal flow - no overlap with the 3D box */
   .manifesto-brands {
     position: static;
-    padding: 1.75rem 1.5rem 0;
+    padding: 0.75rem 1.5rem 0;
   }
 
   .manifesto-statement {
     font-size: clamp(1.45rem, 6.5vw, 1.85rem);
-  }
-
-  .manifesto-projects {
-    display: none;
   }
 }
 

@@ -38,7 +38,7 @@
 
 .policy-meta {
   margin: 0 0 3rem;
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.85rem;
   font-weight: 300;
   color: var(--color-text);
@@ -118,9 +118,9 @@
 }
 
 /* email and phone number are the only pieces of copy on this page set in
-   IBM rather than PP Neue */
+   Apple Garamond italic rather than PP Neue */
 .policy-section a.policy-mono {
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
 }
 
 .policy-copy-email {
@@ -128,7 +128,7 @@
   border: none;
   background: none;
   padding: 0;
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: inherit;
   font-weight: 500;
   color: var(--color-text);

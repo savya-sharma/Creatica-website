@@ -10,13 +10,24 @@ import { projects } from "@/data/projects";
 import { whenIdle } from "@/lib/whenIdle";
 import { onPageEntered } from "@/lib/preloader";
 import { whenNoTransition } from "@/lib/pageCurtain";
-import RollingText from "./RollingText";
 
-const DEFAULT_DISPLAY_IMAGE = "/BrandsImg/DEFAULT-IMG-2048.webp";
 const MONITOR_PROJECTS = projects.map((project) => ({
   name: project.name,
   image: project.image,
 }));
+
+// Above the phone layout the section is shorter than the screen (globals.css:
+// .manifesto, 75svh) while the scene was composed for a full-screen one: the
+// camera comes in by the same share, so the monitor keeps its size on screen
+// and only the empty band around it goes.
+const SECTION_SHARE = 0.75;
+
+// matches the CSS (globals.css: the .manifesto-monitor rule under the same
+// query) where the 3D viewport switches from filling the whole section to a
+// fixed-aspect contained box, framed from the monitor's measured bounds:
+// phones, and tablets held upright (full height there left the monitor small
+// in a tall, mostly empty section)
+const FITTED_QUERY = "(max-width: 640px), (max-width: 1000px) and (orientation: portrait)";
 
 function createScreenGeometry(w, h, r) {
   const shape = new THREE.Shape();
@@ -48,12 +59,11 @@ function createScreenGeometry(w, h, r) {
 
 export default function ManifestoMonitor() {
   const containerRef = useRef(null);
-  const listRef = useRef(null);
 
   // Everything below - renderer, PMREM environment, monitor.glb, textures -
   // used to run synchronously the moment Home mounted, ahead of the hero
   // being usable. It now runs from idle time (see the effect after this).
-  function initMonitor(container, listEl) {
+  function initMonitor(container) {
 
     let disposed = false;
     let frameId = null;
@@ -89,9 +99,9 @@ export default function ManifestoMonitor() {
     scene.add(topLight);
 
     const monitorGroup = new THREE.Group();
-    // nudged up from dead-center so there's a clear gap between the monitor
-    // and the project buttons anchored near the bottom of the section
-    monitorGroup.position.y = 0.09;
+    // nudged up from dead-center, clear of the statement anchored near the
+    // bottom of the section
+    monitorGroup.position.y = 0.03;
     scene.add(monitorGroup);
 
     const gltfLoader = new GLTFLoader();
@@ -185,11 +195,10 @@ export default function ManifestoMonitor() {
       return texture;
     }
 
-    // Holding every brand decoded at once only pays off where a hover would
-    // otherwise wait on a decode. Touch devices have no hover (the phone
-    // layout auto-cycles, a tablet tap loads on demand), and are exactly the
-    // memory-constrained ones, so there only what is on screen, the default
-    // and the next image are kept - the rest are freed, GPU and bitmap both.
+    // The monitor cycles through the brands on its own, each loaded ahead of
+    // its turn. Touch devices are the memory-constrained ones, so there only
+    // what is on screen and the next image are kept - the rest are freed, GPU
+    // and bitmap both; a desktop keeps the set, uploaded in idle time below.
     const canHover = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
     function releaseTexture(src) {
@@ -207,17 +216,17 @@ export default function ManifestoMonitor() {
       });
     }
 
-    const defaultTexture = loadTexture(DEFAULT_DISPLAY_IMAGE);
+    const firstImage = MONITOR_PROJECTS[0].image;
+    const firstTexture = loadTexture(firstImage);
 
-    // Pre-warm every brand's texture so no hover has to pay for a decode +
+    // Pre-warm every brand's texture so no switch has to pay for a decode +
     // GPU upload it's the first to trigger - only once the entry preloader
     // has finished (kicking this off during it competed with its tile
     // animation), and then one image at a time: each is decoded off-thread,
     // then uploaded in browser idle time. Uploading a 48 MB texture still
     // costs the main thread, so they're never batched, and never land in the
     // middle of a busy frame - the Hero (fluid, text) keeps its frames
-    // through the whole preload. A pill hovered before its turn simply loads
-    // that one right away, as before.
+    // through the whole preload.
     let cancelPendingUpload = () => {};
     async function preloadTextures() {
       for (const project of MONITOR_PROJECTS) {
@@ -225,9 +234,9 @@ export default function ManifestoMonitor() {
         const texture = loadTexture(project.image);
         await textureReady[project.image];
         if (disposed) return;
-        if (!texture.image) continue; // failed to load - a hover retries nothing, same as before
+        if (!texture.image) continue; // failed to load
         await new Promise((resolve) => {
-          // initTexture is a no-op for a texture a hover already uploaded
+          // initTexture is a no-op for a texture already on screen
           cancelPendingUpload = whenIdle(() => {
             if (!disposed) renderer.initTexture(texture);
             resolve();
@@ -243,7 +252,7 @@ export default function ManifestoMonitor() {
 
     const displayMaterial = new THREE.ShaderMaterial({
       uniforms: {
-        map: { value: defaultTexture },
+        map: { value: firstTexture },
         imageAspect: { value: 1 },
         planeAspect: { value: 0.28 / 0.235 },
         iResolution: { value: new THREE.Vector2(512, 512) },
@@ -276,11 +285,7 @@ export default function ManifestoMonitor() {
     // the monitor's sides get cropped
     const DESKTOP_ASPECT = 1.5;
     const DESKTOP_BREAKPOINT = 1000; // matches the sitewide tablet breakpoint - desktop above this is untouched
-    // matches the CSS breakpoint (see .manifesto-monitor's max-width:640px
-    // rule) where the 3D viewport switches from filling the whole section
-    // to a small, fixed-aspect contained box
-    const MOBILE_BREAKPOINT_WIDTH = 640;
-    const mobileQuery = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT_WIDTH}px)`);
+    const mobileQuery = window.matchMedia(FITTED_QUERY);
     // only until monitor.glb has loaded - see frameMonitor() below
     const SMALL_SCREEN_ZOOM = 0.2;
 
@@ -296,7 +301,7 @@ export default function ManifestoMonitor() {
     // FIT_MARGIN of the canvas edges. The box is 4:3 from the width alone,
     // so Safari's address bar never changes it.
     const VIEW_DIRECTION = new THREE.Vector3(0, 0.15, 1).normalize();
-    const FIT_MARGIN = 0.88;
+    const FIT_MARGIN = 0.95;
     const fitCenter = new THREE.Vector3();
     const fitCorners = Array.from({ length: 8 }, () => new THREE.Vector3());
     const projected = new THREE.Vector3();
@@ -360,7 +365,12 @@ export default function ManifestoMonitor() {
         return;
       }
 
-      let z = Math.max(1, 768 / h);
+      // framed as for the full-screen section the scene was composed in (see
+      // SECTION_SHARE), then the whole camera brought in by the same share
+      const share = mobileQuery.matches ? 1 : SECTION_SHARE;
+      const fullHeight = h / share;
+      const fullAspect = w / fullHeight;
+      let z = Math.max(1, 768 / fullHeight);
 
       // everything below is tablet/mobile-only - desktop (>1000px) keeps
       // exactly the plain height-based z above, untouched
@@ -371,8 +381,8 @@ export default function ManifestoMonitor() {
         // width coverage regardless of the container's absolute size, so
         // this alone is safe for a full-height tablet-portrait fill as
         // much as the small mobile box below
-        if (aspect < DESKTOP_ASPECT) {
-          z *= DESKTOP_ASPECT / aspect;
+        if (fullAspect < DESKTOP_ASPECT) {
+          z *= DESKTOP_ASPECT / fullAspect;
         }
 
         // the compact mobile monitor box is small enough on an actual
@@ -390,7 +400,8 @@ export default function ManifestoMonitor() {
       }
 
       // x/y reset too: rotating a phone out of the fitted layout lands here
-      camera.position.set(0, 0.15, z);
+      // (both coordinates scaled, so the view's pitch stays as composed)
+      camera.position.set(0, 0.15 * share, z * share);
       // moving along z without re-aiming shifts the look angle (the camera
       // sits off-axis at y=0.15, so its pitch to the origin depends on z) -
       // this ResizeObserver-driven resize() can fire from layout shifts as
@@ -435,13 +446,11 @@ export default function ManifestoMonitor() {
 
     // tracked on window and gated on the container's own geometry, rather
     // than container.addEventListener("pointermove"/"pointerleave") - the
-    // brand button list sits visually on top of this container (a higher
-    // z-index sibling, not a child), so the browser's hit-testing treats a
-    // hovered button as "leaving" the container underneath it, firing a
-    // pointerleave that reset the parallax tilt every time. Computing
-    // whether the cursor is within the container's rect directly sidesteps
-    // that entirely - the image/glitch hover logic below never touches any
-    // of this, so it stays completely decoupled from the 3D transform
+    // statement sits visually on top of this container (a higher z-index
+    // sibling, not a child), so the browser's hit-testing would treat a
+    // pointer over it as "leaving" the container underneath, resetting the
+    // parallax tilt. Computing whether the cursor is within the container's
+    // rect directly sidesteps that entirely
     function resolvePointer(clientX, clientY) {
       const rect = container.getBoundingClientRect();
       const withinBounds =
@@ -483,19 +492,17 @@ export default function ManifestoMonitor() {
 
     let glitchAnimation = null;
     const glitchState = { intensity: 0 };
-    let currentSrc = DEFAULT_DISPLAY_IMAGE;
+    let currentSrc = firstImage;
 
     // `nextSrc` is decoded ahead of time, so the following switch is instant
     function setDisplayImage(src, nextSrc) {
-      // one pill can report the same intent twice in a row (a click fires
-      // mouseenter, then focus, then click) - only a real change of image
-      // gets the glitch transition, never a restart of the one in flight
+      // only a real change of image gets the glitch transition
       if (src === currentSrc) return;
       currentSrc = src;
       const texture = loadTexture(src);
       displayMaterial.uniforms.map.value = texture;
       if (nextSrc) loadTexture(nextSrc);
-      if (!canHover) trimTextures([DEFAULT_DISPLAY_IMAGE, src, nextSrc]);
+      if (!canHover) trimTextures([src, nextSrc]);
 
       if (glitchAnimation) glitchAnimation.kill();
       glitchState.intensity = 1.0;
@@ -516,12 +523,9 @@ export default function ManifestoMonitor() {
       }
     }
 
-    // on mobile there's no hoverable button list, so the monitor cycles
-    // through every brand on its own instead, reusing the exact same
-    // glitch transition that hovering a button triggers on desktop/tablet
-    // (mobileQuery is the same breakpoint resize() frames against)
+    // the monitor cycles through every brand on its own, on every screen,
+    // for as long as the section is in view
     const AUTO_CYCLE_INTERVAL = 2800; // ms each brand stays on screen
-    let isMobile = mobileQuery.matches;
     let isIntersecting = false;
     let autoCycleTimer = null;
     let autoCycleIndex = 0;
@@ -545,20 +549,9 @@ export default function ManifestoMonitor() {
     }
 
     function syncAutoCycle() {
-      if (isMobile && isIntersecting) startAutoCycle();
+      if (isIntersecting) startAutoCycle();
       else stopAutoCycle();
     }
-
-    function handleMobileChange(e) {
-      isMobile = e.matches;
-      if (!isMobile) {
-        autoCycleIndex = 0;
-        setDisplayImage(DEFAULT_DISPLAY_IMAGE);
-      }
-      syncAutoCycle();
-    }
-
-    mobileQuery.addEventListener("change", handleMobileChange);
 
     // pause rendering (and the auto-cycle) while the section is off-screen
     const visibilityObserver = new IntersectionObserver(
@@ -572,62 +565,17 @@ export default function ManifestoMonitor() {
     );
     visibilityObserver.observe(container);
 
-    const items = Array.from(listEl.querySelectorAll("li"));
-    const itemHandlers = items.map((li) => {
-      const handler = () => {
-        const img = li.getAttribute("data-img");
-        if (img) setDisplayImage(img);
-      };
-      li.addEventListener("mouseenter", handler);
-      // keyboard-focusing a pill previews it exactly like hovering one does
-      // (tabIndex/role are set on the element itself, see the JSX below) -
-      // this also gives RollingText's own focus/blur listeners on this same
-      // <li> something to actually fire on, since a plain <li> is never
-      // natively focusable
-      li.addEventListener("focus", handler);
-      // a tap (tablets show this list but have no hover) or a click that
-      // comes after the pointer already previewed it - harmless either way,
-      // setDisplayImage ignores a repeat of the current image
-      li.addEventListener("click", handler);
-      return [li, handler];
-    });
-
-    const handleListLeave = () => setDisplayImage(DEFAULT_DISPLAY_IMAGE);
-    listEl.addEventListener("mouseleave", handleListLeave);
-
-    // mirrors mouseleave, but for keyboard: focusout bubbles for *every*
-    // blur, including tabbing from one pill straight to the next within
-    // this same list - only reset to the default image when focus leaves
-    // the list entirely, exactly like moving the mouse from one pill
-    // directly onto the next never resets to the default image first (the
-    // next pill's own "focus" handler above sets its image immediately,
-    // so resetting here too would fire two glitch transitions back to back)
-    function handleListFocusOut(event) {
-      if (listEl.contains(event.relatedTarget)) return;
-      handleListLeave();
-    }
-    listEl.addEventListener("focusout", handleListFocusOut);
-
     return () => {
       disposed = true;
       cancelTexturePreload();
       cancelPendingUpload();
       stopAnimating();
       stopAutoCycle();
-      mobileQuery.removeEventListener("change", handleMobileChange);
 
       window.removeEventListener("pointermove", handlePointerMove);
       document.documentElement.removeEventListener("pointerleave", handlePointerLeave);
       resizeObserver.disconnect();
       visibilityObserver.disconnect();
-
-      itemHandlers.forEach(([li, handler]) => {
-        li.removeEventListener("mouseenter", handler);
-        li.removeEventListener("focus", handler);
-        li.removeEventListener("click", handler);
-      });
-      listEl.removeEventListener("mouseleave", handleListLeave);
-      listEl.removeEventListener("focusout", handleListFocusOut);
 
       if (glitchAnimation) glitchAnimation.kill();
 
@@ -660,8 +608,7 @@ export default function ManifestoMonitor() {
 
   useEffect(() => {
     const container = containerRef.current;
-    const listEl = listRef.current;
-    if (!container || !listEl) return undefined;
+    if (!container) return undefined;
     let teardown = null;
     // building it (its environment map above all) holds the main thread for
     // most of a second: not while the entry loader or a page transition is
@@ -674,7 +621,7 @@ export default function ManifestoMonitor() {
           whenNoTransition(() =>
             stops.push(
               whenIdle(() => {
-                teardown = initMonitor(container, listEl);
+                teardown = initMonitor(container);
               }),
             ),
           ),
@@ -688,13 +635,11 @@ export default function ManifestoMonitor() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // the list is a sibling of the canvas container, not nested inside it,
-  // so container.clientWidth/clientHeight (what the resize() above measures
-  // for the camera/renderer) always reflects only the 3D viewport itself -
-  // never inflated by the list's own height. On desktop the statement and
-  // list sit together over the bottom of the monitor (.manifesto-brands is
-  // absolutely positioned via CSS); on mobile they flow in normal document
-  // flow directly beneath the monitor instead.
+  // the statement is a sibling of the canvas container, not nested inside
+  // it, so container.clientWidth/clientHeight (what resize() measures for
+  // the camera/renderer) always reflects only the 3D viewport itself. On
+  // desktop it sits over the bottom of the section (.manifesto-brands is
+  // absolutely positioned via CSS); on mobile it flows directly beneath.
   return (
     <>
       <div className="manifesto-monitor" ref={containerRef} />
@@ -702,24 +647,6 @@ export default function ManifestoMonitor() {
         <h2 className="manifesto-statement no-select">
           Brands we’ve helped <em>move forward.</em>
         </h2>
-        <ul className="manifesto-projects" ref={listRef}>
-          {MONITOR_PROJECTS.map((project) => (
-            <li
-              key={project.name}
-              className="btn-glass no-select"
-              data-img={project.image}
-              // focusable so keyboard users reach the same "preview this
-              // brand on the monitor" feedback a mouse hover gives (see the
-              // focus/focusout wiring above) - no role="button": there's no
-              // separate activation step to announce, focusing IS the whole
-              // interaction, exactly like hovering is for a mouse
-              tabIndex={0}
-              aria-label={`Preview ${project.name} on the monitor`}
-            >
-              <RollingText>{project.name}</RollingText>
-            </li>
-          ))}
-        </ul>
       </div>
     </>
   );

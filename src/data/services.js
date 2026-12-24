@@ -14,7 +14,7 @@ export const SERVICES = [
       "Retargeting Campaigns",
       "Static Creative Design",
     ],
-    delivery: "15–20 Days",
+    delivery: "2–3 Days",
   },
   {
     title: "Web Development",
@@ -29,7 +29,7 @@ export const SERVICES = [
       "Social Media & Third-party Integration",
       "Testing, Optimization & Deployment",
     ],
-    delivery: "3–4 Weeks",
+    delivery: "1–2 Weeks",
   },
   {
     title: "Video Creation",
@@ -43,7 +43,7 @@ export const SERVICES = [
       "Motion Graphics & Transitions",
       "Video Editing",
     ],
-    delivery: "15–20 Days",
+    delivery: "1–2 Days",
   },
   {
     title: "Logo Design",
@@ -56,7 +56,7 @@ export const SERVICES = [
       "Brand Identity Creation",
       "High-resolution Final Files",
     ],
-    delivery: "2–4 Days",
+    delivery: "2–3 Days",
   },
   {
     title: "Label Design",
@@ -70,7 +70,7 @@ export const SERVICES = [
       "Design Refinement",
       "Print-ready Files",
     ],
-    delivery: "3–5 Days",
+    delivery: "2–3 Days",
   },
 ];
 

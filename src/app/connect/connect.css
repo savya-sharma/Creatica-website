@@ -1,7 +1,7 @@
 /* /connect (app/connect/page.js) - scoped to .connect-page, so nothing here
    reaches the rest of the site. The site's own palette and type: surface,
    dark teal, sage; AppleRegular for the voice, Apple Garamond italic for
-   names, IBM Plex Mono for small labels. */
+   names, and for small labels too. */
 
 .connect-page {
   --connect-gutter: clamp(1.25rem, 4vw, 3rem);
@@ -150,7 +150,7 @@ body:has(.connect-page) > nav {
 
 .connect-eyebrow {
   margin-bottom: 1rem;
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.68rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -231,7 +231,7 @@ body:has(.connect-page) > nav {
 
 .agency-link-handle {
   overflow: hidden;
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.66rem;
   letter-spacing: 0.08em;
   text-overflow: ellipsis;
@@ -374,7 +374,7 @@ a:focus-visible > .arrow-swap .arrow-swap-icon--next {
 .client-index {
   align-self: start;
   padding-top: 0.6em;
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.72rem;
   letter-spacing: 0.1em;
   opacity: 0.55;
@@ -460,7 +460,7 @@ a:focus-visible > .arrow-swap .arrow-swap-icon--next {
   border: 1px solid rgba(7, 47, 51, 0.3);
   border-radius: 999px;
   color: var(--color-text);
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.72rem;
   letter-spacing: 0.08em;
   text-decoration: none;
@@ -495,7 +495,7 @@ a:focus-visible > .arrow-swap .arrow-swap-icon--next {
 }
 
 .client-links-empty {
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.7rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;

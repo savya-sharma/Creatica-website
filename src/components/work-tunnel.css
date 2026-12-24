@@ -70,7 +70,7 @@
 
 .work-tunnel__hint {
   margin: 0;
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.66rem;
   letter-spacing: 0.24em;
   text-transform: uppercase;
@@ -130,7 +130,7 @@
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   box-shadow: 0 6px 16px -10px rgba(7, 47, 51, 0.5);
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.55rem;
   line-height: 1;
   letter-spacing: 0.16em;
@@ -183,7 +183,7 @@
   box-shadow:
     0 14px 34px -22px rgba(7, 47, 51, 0.45),
     inset 0 1px 0 rgba(255, 255, 255, 0.55);
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.68rem;
   letter-spacing: 0.2em;
   text-transform: uppercase;
@@ -271,7 +271,7 @@
   border: 0;
   border-radius: 999px;
   background: none;
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.72rem;
   letter-spacing: 0.2em;
   text-transform: uppercase;

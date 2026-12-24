@@ -245,7 +245,8 @@ export default function Contact() {
   return (
     <div className="contact-page" ref={pageRef}>
       <div className="contact-left">
-        <img src="/images/CTA-IMG.webp" alt="Creatica Crown" />
+        {/* only where the 3D scene can't be shown (ContactScene.jsx); lazy, so it isn't fetched otherwise */}
+        <img src="/images/CTA-IMG.webp" alt="Creatica Crown" loading="lazy" />
         <ContactScene />
       </div>
 
@@ -399,7 +400,7 @@ export default function Contact() {
           <FooterInfoGrid />
 
           <div className="site-footer-bottom">
-            <span>&copy; 2025-{new Date().getFullYear()}. All rights reserved</span>
+            <span>&copy; 2025. All rights reserved</span>
             <div className="site-footer-bottom-links">
               <Link href="/policy">
                 <RollingText>Terms of Services</RollingText>

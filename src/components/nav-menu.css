@@ -366,7 +366,7 @@ nav:has(.nav-menu-trigger[aria-expanded="true"]) {
 /* numbered as the services are */
 .nav-menu-index {
   flex: none;
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.72rem;
   letter-spacing: 0;
   opacity: 0.65;

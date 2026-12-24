@@ -61,7 +61,7 @@
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   color: inherit;
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.78rem;
   letter-spacing: 0.24em;
   text-transform: uppercase;
@@ -142,7 +142,7 @@
   margin: 0;
   max-width: none;
   color: rgba(239, 232, 246, 0.75);
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.72rem;
   letter-spacing: 0.12em;
   text-align: center;

@@ -49,7 +49,7 @@ export default function FooterInfoGrid() {
               rel="noopener noreferrer"
               {...scrambleHoverProps}
             >
-              [01] <span className="scramble-target">Twitter / X</span>{" "}
+              <span className="scramble-target">Twitter / X</span>{" "}
               <ArrowUpRightIcon />
             </a>
           </li>
@@ -60,7 +60,7 @@ export default function FooterInfoGrid() {
               rel="noopener noreferrer"
               {...scrambleHoverProps}
             >
-              [02] <span className="scramble-target">LinkedIn</span>{" "}
+              <span className="scramble-target">LinkedIn</span>{" "}
               <ArrowUpRightIcon />
             </a>
           </li>
@@ -71,7 +71,7 @@ export default function FooterInfoGrid() {
               rel="noopener noreferrer"
               {...scrambleHoverProps}
             >
-              [03] <span className="scramble-target">Instagram</span>{" "}
+              <span className="scramble-target">Instagram</span>{" "}
               <ArrowUpRightIcon />
             </a>
           </li>
@@ -85,22 +85,22 @@ export default function FooterInfoGrid() {
         <ul className="no-select">
           <li>
             <Link href="/" {...scrambleHoverProps}>
-              [01] <span className="scramble-target">Home</span>
+              <span className="scramble-target">Home</span>
             </Link>
           </li>
           <li>
             <Link href="/about" {...scrambleHoverProps}>
-              [02] <span className="scramble-target">About</span>
+              <span className="scramble-target">About</span>
             </Link>
           </li>
           <li>
             <Link href="/work" {...scrambleHoverProps}>
-              [03] <span className="scramble-target">Projects</span>
+              <span className="scramble-target">Projects</span>
             </Link>
           </li>
           <li>
             <Link href="/contact" {...scrambleHoverProps}>
-              [04] <span className="scramble-target">Contact</span>
+              <span className="scramble-target">Contact</span>
             </Link>
           </li>
         </ul>

@@ -50,9 +50,11 @@ export class SurfaceTransition {
       uFill: { value: 1 }, // 1 covering, 0 opening
       uColor: { value: color(config.color) },
       // the loader's atmosphere, fading from the surface colour at its heart
-      // to black at the edges (uAtmos 0 would draw the flat surface instead)
-      uDeep: { value: new THREE.Color(0, 0, 0) },
-      uMist: { value: new THREE.Color(0, 0, 0) },
+      // to deepColor at the edges, mistColor drifting through it (black, the
+      // default, for neither) - uAtmos 0 would draw the flat surface instead
+      uDeep: { value: color(config.deepColor || "#000000") },
+      uMist: { value: color(config.mistColor || "#000000") },
+      uDeepStart: { value: config.deepStart || 0 },
       uAtmos: { value: 1 },
       uLight: { value: color(config.lightColor) },
       uHot: { value: color(config.hotColor) },
@@ -128,10 +130,13 @@ export class SurfaceTransition {
 
   // the cover's colours - an active festival's theme or the defaults
   // (PageTransition.jsx re-applies them whenever the festival changes)
-  setColors({ color, lightColor, hotColor }) {
+  setColors({ color, deepColor, deepStart, mistColor, lightColor, hotColor }) {
     const u = this.uniforms;
     const srgb = (hex) => new THREE.Color(hex).convertLinearToSRGB();
     u.uColor.value.copy(srgb(color));
+    u.uDeep.value.copy(srgb(deepColor || "#000000"));
+    u.uMist.value.copy(srgb(mistColor || "#000000"));
+    u.uDeepStart.value = deepStart || 0;
     u.uLight.value.copy(srgb(lightColor));
     u.uHot.value.copy(srgb(hotColor));
     if (this.visible && !this.tween) this.render();

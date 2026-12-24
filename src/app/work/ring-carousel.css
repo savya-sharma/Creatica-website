@@ -151,7 +151,7 @@
   padding-bottom: 1rem;
   margin-bottom: clamp(1.75rem, 4vh, 3rem);
   border-bottom: 1px solid var(--work-rule);
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.72rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -160,7 +160,7 @@
 
 .work-detail__category {
   margin-bottom: 1rem;
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.78rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -208,7 +208,7 @@
 
 .work-detail__meta dt {
   margin-bottom: 0.4rem;
-  font-family: "IBM", monospace;
+  font-family: "Apply", serif;
   font-size: 0.68rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;

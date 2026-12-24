@@ -28,7 +28,13 @@ export default function ContactScene() {
 
   useEffect(() => {
     const host = hostRef.current;
-    if (!host || !hasWebGL2()) return undefined;
+    if (!host) return undefined;
+    // no 3D here: the still image stands in (contact.css)
+    const fallBack = () => host.parentElement?.classList.add("is-fallback");
+    if (!hasWebGL2()) {
+      fallBack();
+      return undefined;
+    }
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const quality = pickQuality();
@@ -108,6 +114,7 @@ export default function ContactScene() {
         .catch(() => {
           if (scene && !ready) scene.dispose();
           scene = null;
+          if (!cancelled) fallBack();
         });
 
     const kept = takeKeptScene(quality);
