@@ -71,6 +71,9 @@ export const QUALITY = {
     bushSatellites: 0.6,
     bushLeaves: 1500,
     bushLeafKeep: 0.35,
+    // the share of a bush's footprint the grass keeps clear of (high: 0.65):
+    // these sparser shrubs would leave bare soil showing through them
+    bushClearance: 0.45,
     lilyCount: 40,
     vortexCount: 22000,
     crownCount: 16000,
@@ -160,6 +163,14 @@ export const CONTACT_VIEW_CLOSE = {
   pos: [-15.5, 2.0, 10.5],
   look: [-12.5, 3.2, -20],
   drift: 0.3,
+  // the grass at full density over the hill's slope this frames, rather than
+  // only the low tier's nearest 20 m, so no bare ground shows between the
+  // clumps (vegetation.js updateLod: the tiers' lodNear/lodFar, never below
+  // them; the blades' detail stays the tier's)
+  grass: { near: 40, far: 80 },
+  // and the soil between them shaded as closely as the high tier shades it
+  // (low: 0.35), so what shows through reads as deep sward, not bare ground
+  groundCover: 1,
 };
 
 export const SUN_DIRECTION = [0.275, 0.16, -1.027]; // azimuth 15, elevation 8.6 degrees

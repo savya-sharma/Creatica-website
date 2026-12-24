@@ -258,11 +258,20 @@ export class BloomingScene {
     this.view = view ?? null;
     if (this.view) this.state = { u: 0, approach: 0, glow: 0, form: 0 };
     if (this.groups) this.groups.particles.visible = !this.view;
+    this._applyViewGround();
     // (a view may render at another resolution: _ratioLimit)
     if (this.built && this._renderer?.domElement.isConnected) {
       this._sizeKey = null;
       this.resize();
     }
+  }
+
+  // how closely the grass shades the soil under it: the tier's, or a view's
+  // own (config.js CONTACT_VIEW_CLOSE.groundCover - a camera down in the
+  // meadow sees between the clumps, where shaded soil reads as deep sward)
+  _applyViewGround() {
+    const cover = this.terrain?.materials[0].uniforms.uGroundCover;
+    if (cover) cover.value = this.view?.groundCover ?? this.quality.groundCover;
   }
 
   /** Set aside between visits: stopped, its canvas out of the page, nothing drawn. */
@@ -345,6 +354,7 @@ export class BloomingScene {
     scene.add(this.groups.environment, this.groups.rocks, this.groups.vegetation, this.groups.particles);
 
     this.terrain = terrain;
+    this._applyViewGround();
     this.water = water;
     this.mist = mist;
     this.groundBake = bake;
@@ -628,7 +638,7 @@ export class BloomingScene {
     particles.uniforms.glowStrength.value = tuning.glowBase * ball + particles.innerLight.uniforms.uHole.value * 0.55 + state.glow * tuning.glowGain;
     particles.uniforms.glowSize.value = 4.2 + state.glow * 9;
     particles.uniforms.focus.value = this.camera.position.distanceTo(this._center);
-    this.vegetation.updateLod(this.camera.position);
+    this.vegetation.updateLod(this.camera.position, false, this.view?.grass ?? null);
     // the formation's light on the land pulses with its breathing and swells
     // on the approach
     shared.uFormationLight.value.copy(this._formationColor).multiplyScalar(formation * tuning.formationLight * (1 + 0.12 * Math.sin(this.warpedTime * 0.38) + state.glow * 0.8));

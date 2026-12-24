@@ -402,8 +402,10 @@ export function* createVegetation(quality, shared, rocks, grid, pathPoints, bush
   const rockGrid = createRockGrid(rocks, chunkSize, cellsPerSide, origin);
   // bushes: the grass keeps clear of only their inner half, and grows
   // shorter toward them, so clumps skirt and overlap their lower edge
-  // without hiding them
-  const bushFootprints = bushes.map((b) => ({ x: b.x, z: b.z, yaw: b.yaw, sx: b.rx * 0.65, sz: b.rz * 0.65 }));
+  // without hiding them (a tier with sparser shrubs, whose foliage hides
+  // less of the soil, clears less: config.js bushClearance)
+  const clear = quality.bushClearance ?? 0.65;
+  const bushFootprints = bushes.map((b) => ({ x: b.x, z: b.z, yaw: b.yaw, sx: b.rx * clear, sz: b.rz * clear }));
   const bushGrid = createRockGrid(bushFootprints, chunkSize, cellsPerSide, origin);
 
   const clumpBlades = quality.clumpBlades;
@@ -570,13 +572,22 @@ export function* createVegetation(quality, shared, rocks, grid, pathPoints, bush
   const lastCamera = new THREE.Vector3(Infinity, 0, 0);
   const fullClump = clumpBlades * BLADE_INDICES;
   const farClump = Math.min(FAR_BLADES, clumpBlades) * BLADE_INDICES;
-  /** Distance-based visibility, density and clump detail for every chunk. */
-  function updateLod(cameraPosition, force = false) {
+  let lastFill = null;
+  /**
+   * Distance-based visibility, density and clump detail for every chunk.
+   * @param fill - a fixed view's own density reach ({ near, far } in metres,
+   *   config.js CONTACT_VIEW_CLOSE.grass), or null for the tier's: the
+   *   clumps a chunk draws by distance. Its blade detail stays the tier's.
+   */
+  function updateLod(cameraPosition, force = false, fill = null) {
     // nothing to re-evaluate unless the camera actually moved
-    if (!force && lastCamera.distanceToSquared(cameraPosition) < 0.25) return;
+    if (!force && fill === lastFill && lastCamera.distanceToSquared(cameraPosition) < 0.25) return;
     lastCamera.copy(cameraPosition);
+    lastFill = fill;
     shrubs.updateLod(cameraPosition);
     const { lodNear, lodFar } = quality;
+    const fillNear = Math.max(lodNear, fill?.near ?? 0);
+    const fillFar = Math.max(fillNear + 1, lodFar, fill?.far ?? 0);
     const detailSwitch = lodNear + (lodFar - lodNear) * 0.3;
     // every clump of a chunk past the switch is already down to its central
     // blades: the fade ends a chunk's half-diagonal before it
@@ -586,8 +597,8 @@ export function* createVegetation(quality, shared, rocks, grid, pathPoints, bush
     for (let k = 0; k < chunks.length; k++) {
       const chunk = chunks[k];
       const dist = chunk.center.distanceTo(cameraPosition);
-      const visible = dist < lodFar + chunkSize;
-      const t = Math.min(1, Math.max(0, (dist - lodNear) / (lodFar - lodNear)));
+      const visible = dist < fillFar + chunkSize;
+      const t = Math.min(1, Math.max(0, (dist - fillNear) / (fillFar - fillNear)));
       // full density close by, falling off quickly, ~10% at the far limit
       const density = 0.1 + 0.9 * Math.pow(1 - t, 1.6);
       if (chunk.grass) {

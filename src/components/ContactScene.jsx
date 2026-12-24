@@ -62,6 +62,13 @@ export default function ContactScene() {
       if (new URLSearchParams(window.location.search).has("debug")) {
         // (for choosing the viewpoint from the console)
         window.__contactView = (next) => s.setView({ ...view, ...next });
+        // (and for weighing its cost: one frame's draws, and the clumps drawn)
+        window.__contactStats = () => {
+          const { calls, triangles } = s.renderer.info.render;
+          let clumps = 0;
+          for (const chunk of s.vegetation?.chunks ?? []) if (chunk.grass?.visible) clumps += chunk.grass.geometry.instanceCount;
+          return { calls, triangles, clumps, tier: s.quality?.name };
+        };
       }
     };
     // a lost context: the image is what stays
@@ -158,6 +165,7 @@ export default function ContactScene() {
       resize.disconnect();
       document.removeEventListener("visibilitychange", sync);
       delete window.__contactView;
+      delete window.__contactStats;
       // a prepared scene is kept for the next page that shows it (the home page)
       if (scene && ready) keepScene(scene, quality);
       else scene?.dispose();
