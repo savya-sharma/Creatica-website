@@ -20,13 +20,14 @@
 
 .hero-track {
   position: relative;
-  /* the scroll of one timeline unit (config.js); the playhead's speeds
-     (HERO_PLAYHEAD, config.js) are tuned to this */
-  --hero-unit: 8svh;
+  /* the scroll of one timeline unit (config.js). Gestures step the journey
+     from stop to stop (lib/stageSnap.js), so this sets only how long the page
+     is - for the scrollbar and keys - not how far a finger or wheel travels */
+  --hero-unit: 5svh;
 }
 
 .hero[data-quality="low"] .hero-track {
-  --hero-unit: 7.7svh;
+  --hero-unit: 4.8svh;
 }
 
 .hero[data-mode="cinematic"] .hero-pin {
@@ -53,7 +54,10 @@
 .hero-stage {
   position: sticky;
   top: 0;
+  /* the screen as it is now: a phone's collapsed toolbar would otherwise leave
+     a strip of the page showing below the stage */
   height: 100svh;
+  height: 100dvh;
   overflow: hidden;
   isolation: isolate;
 }

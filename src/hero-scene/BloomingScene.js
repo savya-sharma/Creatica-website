@@ -27,6 +27,8 @@ import { yieldToMain } from "./steps.js";
 
 const MIN_CLEARANCE = 1.05; // metres the camera keeps above the ground
 const LANDSCAPE_FOV = 42; // vertical, degrees
+const VIEW_MAX_HFOV = 80; // degrees across, at most, for a fixed view (resize)
+const VIEW_MAX_RATIO = 2.25; // the most a fixed view in part of the screen renders at (_ratioLimit)
 const PORTRAIT_HFOV = 50; // horizontal field portrait screens try to keep
 // portrait screens set the words under the formation, not beside it: the
 // camera looks this far (0..1) back toward the formation (a little below its
@@ -256,6 +258,11 @@ export class BloomingScene {
     this.view = view ?? null;
     if (this.view) this.state = { u: 0, approach: 0, glow: 0, form: 0 };
     if (this.groups) this.groups.particles.visible = !this.view;
+    // (a view may render at another resolution: _ratioLimit)
+    if (this.built && this._renderer?.domElement.isConnected) {
+      this._sizeKey = null;
+      this.resize();
+    }
   }
 
   /** Set aside between visits: stopped, its canvas out of the page, nothing drawn. */
@@ -658,13 +665,27 @@ export class BloomingScene {
     this.shared.uLightVar.value = 1 + 0.035 * Math.sin(t * 0.05) + 0.02 * Math.sin(t * 0.13 + 2);
   }
 
+  /**
+   * The highest pixel ratio this canvas may render at. A fixed view in part of
+   * the screen (the Contact page's band on a phone) on a tier without MSAA
+   * may go higher - there the extra resolution is its antialiasing, and what
+   * keeps thin grass blades whole - for no more pixels than the tier spends
+   * on a whole screen.
+   */
+  _ratioLimit(width, height) {
+    const limit = this.quality.maxPixelRatio;
+    if (!this.view || this.quality.msaa) return limit;
+    const share = (window.innerWidth * window.innerHeight) / Math.max(1, width * height);
+    return Math.min(VIEW_MAX_RATIO, Math.max(limit, limit * Math.sqrt(share)));
+  }
+
   resize() {
     if (this.disposed || !this.built) return;
     // no size while the page is being taken away: keep the last real one
     if (this._sizeKey && !(this.container.clientWidth && this.container.clientHeight)) return;
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
-    this.governor.setRange(cappedPixelRatio(this.quality.maxPixelRatio, width, height), this.quality.minPixelRatio);
+    this.governor.setRange(cappedPixelRatio(this._ratioLimit(width, height), width, height), this.quality.minPixelRatio);
     const { ratio } = this.governor;
     // unchanged: keep every buffer (a ResizeObserver also reports its start)
     const viewport = `${width}x${height} @${window.devicePixelRatio}`;
@@ -682,6 +703,13 @@ export class BloomingScene {
       2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(PORTRAIT_HFOV) / 2) / aspect),
     );
     this.baseFov = aspect >= 1 ? LANDSCAPE_FOV : Math.min(MAX_FOV, Math.max(LANDSCAPE_FOV, portraitFov));
+    // a fixed view in a very wide band (the Contact page on a phone held
+    // sideways): no wider than VIEW_MAX_HFOV across, rather than a fisheye
+    // that blows up whatever stands near the lens
+    if (this.view) {
+      const across = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(VIEW_MAX_HFOV) / 2) / aspect);
+      this.baseFov = Math.min(this.baseFov, THREE.MathUtils.radToDeg(across));
+    }
     this.portraitDolly = aspect >= 1 ? 1 : Math.max(0.68, 0.68 + 0.32 * (aspect - 0.45) / 0.55);
     this.currentFov = 0; // force the projection update
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());

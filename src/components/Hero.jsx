@@ -14,6 +14,7 @@ import {
   HEADING_REVEAL,
   HEADING_DISTORTION,
   HEADING_SCHEDULE,
+  JOURNEY_STOPS,
   LAST_FORM,
   HERO_PLAYHEAD,
   TIMELINE_LENGTH,
@@ -34,6 +35,7 @@ import {
 import { createVaporText } from "@/hero-scene/vaporText";
 import { createPlayhead } from "@/lib/scrollPlayhead";
 import { createJourneyScroll } from "@/lib/journeyScroll";
+import { createStageSnap } from "@/lib/stageSnap";
 import { liftCurtain } from "@/lib/revealPacing";
 import { frameNow } from "@/lib/frameClock";
 import { gpuBusyUntil, whenGpuSettled } from "@/lib/introLoader/gpuSettled";
@@ -127,6 +129,28 @@ const REBUILD_DELAY_MS = 1500;
 const FLASH_IDLE_MS = 160; // without input inside the flash, it finishes by itself
 const MAX_REBUILDS = 3; // per visit; then the backdrop stays
 const BUILD_SLICE_MS = 8; // the longest the scene's build holds the main thread at once
+const SETTLE_IDLE_MS = 350; // stopped between two stops (the scrollbar, a resize): on to the nearer
+// One gesture, one stage (lib/stageSnap.js): how far a gesture must move
+// before it counts - wheel or touchpad px; touch, a share of the screen's
+// height (at least TOUCH_MIN px) - and, from Services back into the intro,
+// how much further (SERVICES_PULL x): a small pull there must not throw the
+// visitor back into the flash
+const WHEEL_STEP = 24;
+const TOUCH_STEP = 0.06;
+const TOUCH_MIN = 40;
+const SERVICES_PULL = 1.6;
+// ... and only once the page has stood on Services this long (ms): flicks
+// still on their way up to it end there
+const SERVICES_DWELL_MS = 300;
+// keys that step the journey (the rest stay the browser's)
+const STEP_KEYS = { ArrowDown: 1, PageDown: 1, " ": 1, ArrowUp: -1, PageUp: -1 };
+// a fling of the browser's own (touch further down the page) is stopped at
+// Services for this long after the finger left (ms)
+const FLING_MS = 3000;
+// touch is carried by Lenis (so the journey's holds below apply to it, as to
+// the wheel) for gestures that start above this far into Services (screen
+// heights); further down the page it stays the browser's own
+const SYNC_TOUCH_REACH = 1.5;
 
 export default function Hero({ children }) {
   const sectionRef = useRef(null);
@@ -157,13 +181,10 @@ export default function Hero({ children }) {
     let inView = true;
     let awake = false; // the entry loader is about to open (or there is none)
     let timeline = null;
+    let seekedTo = null; // (where the testing panel last put the page: left there)
     // where the page's scroll puts the journey, and the playhead that carries
     // the timeline toward it (see "the playhead" below)
-    const journeyScroll = createJourneyScroll({
-      length: TIMELINE_LENGTH,
-      lag: HERO_PLAYHEAD.maxLag,
-      flash: FLASH,
-    });
+    const journeyScroll = createJourneyScroll({ length: TIMELINE_LENGTH, flash: FLASH });
     const { marks } = journeyScroll;
     const playhead = createPlayhead({
       length: TIMELINE_LENGTH,
@@ -204,6 +225,7 @@ export default function Hero({ children }) {
           seek: (t) => {
             if (!timeline) return;
             const y = journeyScroll.yAt(t);
+            seekedTo = y;
             if (lenisStore.instance) lenisStore.instance.scrollTo(y, { immediate: true, force: true });
             else window.scrollTo(0, y);
             // a jump, not a journey
@@ -264,7 +286,13 @@ export default function Hero({ children }) {
     }, section);
 
     // reduced motion: one still frame of the establishing view, never a loop
+    const stageHidden = () => !inView || (timeline ? timeline.progress() * TIMELINE_LENGTH : 0) >= FLASH.covered;
+    let resizeLater = false;
     const syncRunning = () => {
+      if (resizeLater && scene && !stageHidden()) {
+        resizeLater = false;
+        scene.resize();
+      }
       if (!scene || !sceneReady || reduced) return;
       // behind Services the hidden scene needs no frames
       const at = timeline ? timeline.progress() * TIMELINE_LENGTH : 0;
@@ -401,7 +429,12 @@ export default function Hero({ children }) {
       markReady();
     }
 
-    const resizeObserver = new ResizeObserver(() => scene?.resize());
+    // (a phone's toolbar coming and going changes the stage's height: while it
+    // is hidden behind Services, or off screen, its canvas waits for it)
+    const resizeObserver = new ResizeObserver(() => {
+      if (stageHidden()) resizeLater = true;
+      else scene?.resize();
+    });
     try {
       // in device pixels: also reports a new pixel ratio at the same CSS size
       resizeObserver.observe(host, { box: "device-pixel-content-box" });
@@ -614,32 +647,80 @@ export default function Hero({ children }) {
         };
         cleanups.push(() => interlude.style.removeProperty("transform"));
 
-        // nobody is left standing inside the flash: when the scrolling stops
-        // there, it goes on by itself the way it was going
-        let heading = 1;
-        let lastInput = y0;
-        let movedAt = 0;
+        // -- one gesture, one stage (lib/stageSnap.js) -----------------------
+        // The journey rests only at its stops: the three thoughts, then
+        // Services once the flash has cleared onto it. Whatever moves it -
+        // wheel, touchpad, touch (carried by Lenis, below), keys - ends in one
+        // place: Lenis's target set to a stop, which the playhead (above)
+        // follows at its own pace. The scroll says which stop, the playhead
+        // how the journey gets there, so the two never part ways.
+        const AT = 2; // px: standing on a boundary (a scroll position may land on a fraction of a pixel)
+        const STOPS = JOURNEY_STOPS.map((stop) => stop.at);
+        const snap = createStageSnap(STOPS);
+        const flashDone = () => playhead.state.currentProgress >= TIMELINE_LENGTH - 0.01;
+        const onJourney = (y) => y <= marks.landing + AT; // (Services' own place included)
+        let onServicesSince = null; // ms: the page standing on Services, the flash cleared
+        const goTo = (units) => {
+          const lenis = lenisStore.instance;
+          const y = journeyScroll.yAt(units);
+          // (not "programmatic": Lenis's target is the stop at once, so the
+          // playhead heads straight for it instead of trailing Lenis's ease)
+          if (lenis) lenis.scrollTo(y, { programmatic: false, lerp: lenis.options.lerp, force: true });
+          else window.scrollTo({ top: y, behavior: "smooth" });
+        };
+
         let touching = false;
+        let nativeTouch = false; // the touch under way is the browser's own (further down the page)
+        let flingUntil = 0;
         const onTouch = (event) => {
           touching = event.touches.length > 0;
+          if (!touching && event.type !== "touchstart" && nativeTouch) flingUntil = performance.now() + FLING_MS;
         };
         for (const type of ["touchstart", "touchend", "touchcancel"]) {
           window.addEventListener(type, onTouch, { passive: true });
           cleanups.push(() => window.removeEventListener(type, onTouch));
         }
-        const finishFlash = (now, y) => {
+
+        // a fling of the browser's own, coming up the page, stops at Services
+        // (the next gesture there goes on into the intro)
+        let lastActual = window.scrollY;
+        const stopFling = (now) => {
+          const actual = window.scrollY;
+          const crossed = lastActual >= marks.landing - 1 && actual < marks.landing - 1;
+          lastActual = actual;
+          if (!crossed || touching || now > flingUntil) return;
+          lastActual = marks.landing;
+          // (setting the scroll alone does not end the browser's fling: taking
+          // the page's overflow away for a frame does)
+          const root = document.documentElement;
+          const before = root.style.overflow;
+          root.style.overflow = "hidden";
+          if (lenisStore.instance) lenisStore.instance.scrollTo(marks.landing, { immediate: true, force: true });
+          else window.scrollTo(0, marks.landing);
+          requestAnimationFrame(() => requestAnimationFrame(() => (root.style.overflow = before)));
+        };
+
+        // left between two stops (the scrollbar, a resize): on to the nearer
+        // one once it rests there - inside the flash, the way it was going
+        let heading = 1;
+        let lastInput = y0;
+        let movedAt = 0;
+        const onStop = (y) => STOPS.some((u) => Math.abs(journeyScroll.yAt(u) - y) <= 1.5);
+        const restOnStop = (now, y) => {
           if (Math.abs(y - lastInput) > 0.5 || touching) {
             if (y !== lastInput) heading = Math.sign(y - lastInput);
             lastInput = y;
             movedAt = now;
             return;
           }
-          const inside = y > journeyScroll.yAt(FLASH.start - 1) + 1 && y < marks.landing - 1;
-          if (!inside || now - movedAt < FLASH_IDLE_MS) return;
+          if (y <= marks.start + 1 || y >= marks.landing - 1 || onStop(y)) return;
+          if (seekedTo !== null && Math.abs(y - seekedTo) < 1) return; // (the testing panel put it there)
+          const inFlash = y > journeyScroll.yAt(FLASH.start - 1) + 1;
+          if (now - movedAt < (inFlash ? FLASH_IDLE_MS : SETTLE_IDLE_MS)) return;
           movedAt = now;
-          const to = heading > 0 ? marks.landing : journeyScroll.yAt(FLASH.start - 1.5);
-          if (lenisStore.instance) lenisStore.instance.scrollTo(to);
-          else window.scrollTo({ top: to, behavior: "smooth" });
+          const u = journeyScroll.unitsAt(y, y);
+          const nearest = STOPS.reduce((a, b) => (Math.abs(b - u) < Math.abs(a - u) ? b : a));
+          goTo(inFlash ? (heading > 0 ? TIMELINE_LENGTH : snap.next(FLASH.start, -1)) : nearest);
         };
 
         let last = 0;
@@ -647,8 +728,11 @@ export default function Hero({ children }) {
           const now = frameNow(frame);
           const dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
           last = now;
+          stopFling(now);
+          const standing = flashDone() && Math.abs(window.scrollY - marks.landing) <= AT;
+          onServicesSince = standing ? (onServicesSince ?? now) : null;
           const y = scrollInput();
-          finishFlash(now, y);
+          restOnStop(now, y);
           playhead.setInput(y, doorway(toUnits(y)));
           const { state } = playhead;
           if (state.currentProgress === state.targetProgress && state.renderVelocity === 0) {
@@ -656,7 +740,7 @@ export default function Hero({ children }) {
             return;
           }
           // the page already past a part of the journey that is still playing
-          // (native input can outrun the hold below): finish it quickly
+          // (the scrollbar or a key like End can outrun the stages): finish it quickly
           const late = window.scrollY > marks.landing + 1 && state.currentProgress < TIMELINE_LENGTH;
           playhead.setCatchUp(late, HERO_PLAYHEAD.catchUp);
           playhead.step(dt);
@@ -675,33 +759,70 @@ export default function Hero({ children }) {
         gsap.ticker.add(step);
         cleanups.push(() => gsap.ticker.remove(step));
 
-        // Wheel input (Lenis), coupled to the playhead. Two holds, after
-        // SmoothScroll's own normalising (and no stops along the way: a single
-        // gesture, however hard, is carried no further than the lead allows):
-        //   - the target may lead the playhead by at most maxLag units, in
-        //     either direction: input beyond that is dropped, not saved up,
-        //     so a burst never leaves a backlog that plays on after the
-        //     visitor stops (as the playhead advances, room opens again, so
-        //     continued scrolling keeps the journey moving at its pace)
-        //   - the page is held under the flash until it has faded, with
-        //     Services exactly in place
-        const hold = (data) => {
+        // Wheel, touchpad and touch (while Lenis carries it: syncTouch, below),
+        // ahead of SmoothScroll's own normalising, which only sees what goes on
+        // to the page. On the journey (Services included) every event goes to
+        // the stages, and none moves the page itself; below Services the page
+        // scrolls as usual, except that the way up stops at Services.
+        const exempt = (event) => {
+          const own = event.type.startsWith("touch") ? "data-lenis-prevent-touch" : "data-lenis-prevent-wheel";
+          return event
+            .composedPath()
+            .some((node) => node instanceof HTMLElement && (node.hasAttribute("data-lenis-prevent") || node.hasAttribute(own)));
+        };
+        const journeyInput = (data, page) => {
           const lenis = lenisStore.instance;
           const { event } = data;
-          if (!lenis || !event.type.includes("wheel") || event.ctrlKey || data.deltaY === 0) return true;
+          const { type } = event;
+          const touch = type.startsWith("touch");
+          if (type === "touchstart") snap.begin();
+          if (!lenis || lenis.isStopped || event.ctrlKey) return page(data);
+          if (touch ? !lenis.options.syncTouch : !type.includes("wheel")) return page(data);
+          if (exempt(event)) return page(data);
           const from = lenis.targetScroll;
+          // (a finger landing while the journey is on its way must not stop it
+          // between two stops, as Lenis would)
+          if (type === "touchstart") return onJourney(from) ? false : page(data);
+          if (data.deltaY === 0) return page(data);
           const dir = Math.sign(data.deltaY);
-          const current = playhead.state.currentProgress;
-          // px the target may still move this way
-          // (no stop along the way: the pace is the playhead's - its stages' speed
-          // limits and the lead below - so the journey never halts between thoughts)
-          const limit = journeyScroll.room(from, window.scrollY, dir, current, dir > 0 ? TIMELINE_LENGTH : 0);
-          if (Math.abs(data.deltaY) <= limit) return true;
-          if (limit > 0.5) {
-            data.deltaY = dir * limit;
-            return true;
+          const coasting = type === "touchend"; // (the glide Lenis adds on letting go)
+          if (!coasting) snap.feed(event.timeStamp || performance.now(), data.deltaY, touch);
+
+          if (!onJourney(from)) {
+            if (dir > 0) return page(data);
+            const room = from - marks.landing;
+            const wanted = coasting ? Math.abs(lenis.velocity) ** lenis.options.touchInertiaExponent : -data.deltaY;
+            if (wanted < room) return page(data);
+            // up to Services, and no further: the rest of this gesture stays there
+            // (exactly onto it: a trimmed step could leave it a pixel short)
+            snap.spend();
+            if (event.cancelable && !coasting) event.preventDefault();
+            const lerp = coasting ? lenis.options.syncTouchLerp : touch ? 1 : lenis.options.lerp;
+            lenis.scrollTo(marks.landing, { programmatic: false, lerp });
+            return false;
           }
+
+          const atServices = from >= marks.landing - AT;
+          const gesture = snap.gesture;
+          // on from Services into the page once the flash has cleared - by a
+          // gesture of its own, never the one that brought the journey here
+          if (atServices && dir > 0 && flashDone() && gesture && !gesture.spent) return page(data);
+          if (coasting) return false;
           if (event.cancelable) event.preventDefault();
+          // (come to rest a pixel or two off Services: onto it exactly)
+          if (atServices && Math.abs(from - marks.landing) > 0.5) {
+            lenis.scrollTo(marks.landing, { programmatic: false, lerp: touch ? 1 : lenis.options.lerp });
+          }
+          // (back up from Services only once it has been seen: a gesture before that ends there)
+          const now = event.timeStamp || performance.now();
+          if (atServices && dir < 0 && flashDone() && !(now - (onServicesSince ?? now) >= SERVICES_DWELL_MS)) {
+            snap.spend();
+            return false;
+          }
+          const size = touch ? Math.max(TOUCH_MIN, window.innerHeight * TOUCH_STEP) : WHEEL_STEP;
+          const threshold = size * (atServices && dir < 0 ? SERVICES_PULL : 1);
+          const to = snap.decide(threshold, playhead.state.currentProgress, playhead.state.targetProgress);
+          if (to !== null) goTo(to);
           return false;
         };
         let held = null;
@@ -710,11 +831,47 @@ export default function Hero({ children }) {
           onLenisReady((lenis) => {
             held = lenis;
             previous = lenis.options.virtualScroll;
-            lenis.options.virtualScroll = (data) => (previous?.(data) === false ? false : hold(data));
+            const page = (data) => previous?.(data) !== false;
+            lenis.options.virtualScroll = (data) => journeyInput(data, page);
           }),
         );
         cleanups.push(() => {
           if (held) held.options.virtualScroll = previous;
+        });
+
+        // keys on the journey step it as a gesture does (held down: once)
+        const onKey = (event) => {
+          const key = STEP_KEYS[event.key];
+          if (!key || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+          const field = "input, textarea, select, button, [contenteditable]:not([contenteditable='false'])";
+          if (event.target instanceof Element && event.target.closest(field)) return;
+          if (lenisStore.instance?.isStopped) return;
+          const dir = event.key === " " && event.shiftKey ? -1 : key;
+          const from = scrollInput();
+          if (!onJourney(from) || (dir > 0 && from >= marks.landing - AT && flashDone())) return;
+          event.preventDefault();
+          if (event.repeat) return;
+          const to = snap.press(dir, playhead.state.currentProgress, playhead.state.targetProgress);
+          if (to !== null) goTo(to);
+        };
+        window.addEventListener("keydown", onKey);
+        cleanups.push(() => window.removeEventListener("keydown", onKey));
+
+        // Touch through Lenis for a gesture that starts in the journey or near
+        // the top of Services: decided as each one starts (before Lenis sees
+        // it), so one gesture is never handed over half-way. (Lenis scrolls
+        // the page itself then, which also keeps a phone's toolbar still - no
+        // viewport change in the middle of the journey.)
+        const syncTouch = () => {
+          const lenis = lenisStore.instance;
+          if (!lenis) return;
+          lenis.options.syncTouch = window.scrollY < marks.landing + window.innerHeight * SYNC_TOUCH_REACH;
+          nativeTouch = !lenis.options.syncTouch;
+        };
+        window.addEventListener("touchstart", syncTouch, { capture: true, passive: true });
+        cleanups.push(() => {
+          window.removeEventListener("touchstart", syncTouch, { capture: true });
+          if (lenisStore.instance) lenisStore.instance.options.syncTouch = false;
         });
       });
 

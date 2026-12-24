@@ -153,6 +153,14 @@ export const CONTACT_VIEW = {
   look: [12, 3.4, -18],
   drift: 0.8,
 };
+// ... and where the scene is a band across the whole screen, above the form (a
+// phone): down in the meadow on the west shore, facing the low sun, the hill
+// to the left - near enough that the grass reads blade by blade
+export const CONTACT_VIEW_CLOSE = {
+  pos: [-15.5, 2.0, 10.5],
+  look: [-12.5, 3.2, -20],
+  drift: 0.3,
+};
 
 export const SUN_DIRECTION = [0.275, 0.16, -1.027]; // azimuth 15, elevation 8.6 degrees
 // the soft key that models the meadow from the front-left
@@ -306,7 +314,7 @@ export const PARTICLE_FORCES = {
 };
 
 // where each heading stands fully formed, and where a scroll gesture comes to
-// rest on it (one heading per gesture: lib/scrollGate.js)
+// rest on it (one stage per gesture: lib/stageSnap.js)
 export const HEADING_STOPS = HEADING_SCHEDULE.map(({ in: forms, out }) => {
   const from = forms ? forms[1] : 0;
   return { from, to: out[0], at: forms ? (from + out[0]) / 2 : 0 };
@@ -336,14 +344,11 @@ export const JOURNEY_STOPS = [...HEADING_STOPS.map((stop, heading) => ({ ...stop
 // flash alike, so they never drift apart. In timeline units (the journey is
 // TIMELINE_LENGTH long) and seconds:
 //
-// Tuned for a continuous, unhurried journey: it follows the scroll smoothly
-// (a damped, delta-time-aware spring), never stops between thoughts, and
-// never runs ahead of what can be taken in. One unit is 8svh of scroll
-// (hero.css: --hero-unit), so 10 units/s = 0.8 screens/s; an ordinary mouse
-// wheel asks for ~10 units/s and a hard touchpad flick for ~15 units. Slow and
-// ordinary scrolling are followed directly; faster input is carried at the
-// stages' own pace, and what exceeds the lead is dropped, so a single hard
-// gesture moves the journey on by about one thought, never past all three.
+// Tuned for an unhurried journey: each gesture sets the next stop
+// (JOURNEY_STOPS, lib/stageSnap.js) as the target, and the playhead glides
+// there (a damped, delta-time-aware spring), easing out of rest and into the
+// stop, never faster than what can be taken in. (maxLag below: the lead the
+// tests hold a continuous scroll to.)
 //   smoothTime - the spring's settle time: a steady, slow scroll is trailed
 //                by about speed x smoothTime, easing out of rest and into it
 //                (a little longer than Lenis's ~0.18 s on regular sections:
