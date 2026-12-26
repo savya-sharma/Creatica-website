@@ -10,6 +10,7 @@ import { projects } from "@/data/projects";
 import { whenIdle } from "@/lib/whenIdle";
 import { onPageEntered } from "@/lib/preloader";
 import { whenNoTransition } from "@/lib/pageCurtain";
+import { splitReveal } from "@/lib/splitReveal";
 
 const MONITOR_PROJECTS = projects.map((project) => ({
   name: project.name,
@@ -59,6 +60,7 @@ function createScreenGeometry(w, h, r) {
 
 export default function ManifestoMonitor() {
   const containerRef = useRef(null);
+  const statementRef = useRef(null);
 
   // Everything below - renderer, PMREM environment, monitor.glb, textures -
   // used to run synchronously the moment Home mounted, ahead of the hero
@@ -635,6 +637,12 @@ export default function ManifestoMonitor() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // the statement rises line by line as it scrolls into view
+  useEffect(() => {
+    const split = splitReveal(statementRef.current);
+    return () => split?.revert();
+  }, []);
+
   // the statement is a sibling of the canvas container, not nested inside
   // it, so container.clientWidth/clientHeight (what resize() measures for
   // the camera/renderer) always reflects only the 3D viewport itself. On
@@ -644,7 +652,7 @@ export default function ManifestoMonitor() {
     <>
       <div className="manifesto-monitor" ref={containerRef} />
       <div className="manifesto-brands">
-        <h2 className="manifesto-statement no-select">
+        <h2 className="manifesto-statement no-select" ref={statementRef}>
           Brands we’ve helped <em>move forward.</em>
         </h2>
       </div>

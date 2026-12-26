@@ -1,11 +1,8 @@
 import NotesHero from "@/components/NotesHero";
 import Manifesto from "@/components/Manifesto";
-import Brands from "@/components/Brands";
 import PackagingWave from "@/components/PackagingWave";
 import ProjectEnquiry from "@/components/ProjectEnquiry";
 import Services from "@/components/Services";
-import Work from "@/components/Work";
-import Testimonial from "@/components/Testimonial";
 
 export default function Home() {
   return (

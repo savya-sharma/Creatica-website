@@ -630,9 +630,12 @@ section {
 }
 
 /* SplitText masks each line with a box one line-height tall, shorter than
-   the font: the missing room for descenders is added and cancelled again */
+   the font: the missing room for descenders is added and cancelled again
+   (.split-reveal: the headings revealed by lib/splitReveal.js) */
 .services-statement > div,
-.services-statement > div > div {
+.services-statement > div > div,
+.split-reveal > div,
+.split-reveal > div > div {
   padding-bottom: 0.2em;
   margin-bottom: -0.2em;
 }
