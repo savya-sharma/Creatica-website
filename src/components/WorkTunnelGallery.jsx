@@ -102,8 +102,24 @@ export default function WorkTunnelGallery() {
           <span className="work-tunnel__hint-touch">Swipe to travel</span>
         </p>
         <CategorySelect value={category} onChange={store.set} />
+        {/* small screens only (work-tunnel.css): one above the other */}
+        <div className="work-tunnel__steps">
+          <ArrowButton direction={1} label="Next project" onClick={() => galleryRef.current?.step(1)} />
+          <ArrowButton direction={-1} label="Previous project" onClick={() => galleryRef.current?.step(-1)} />
+        </div>
       </div>
     </section>
+  );
+}
+
+// A small round button: one work on along the tunnel (up), or back (down).
+function ArrowButton({ direction, label, onClick }) {
+  return (
+    <button type="button" className="work-tunnel__arrow no-select" aria-label={label} onClick={onClick}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d={direction > 0 ? "m18 15-6-6-6 6" : "m6 9 6 6 6-6"} />
+      </svg>
+    </button>
   );
 }
 

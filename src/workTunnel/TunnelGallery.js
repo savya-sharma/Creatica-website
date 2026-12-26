@@ -354,6 +354,11 @@ export class TunnelGallery {
     window.addEventListener("keydown", this.onKeyDown);
   }
 
+  /** one work along the tunnel (1) or back (-1): the arrow buttons */
+  step(direction) {
+    this.push(direction * (this.layout?.spacing || TRAVEL.page));
+  }
+
   push(units) {
     if (this.focus) return; // the travel waits while a project is open
     this.travel.nudge(units);

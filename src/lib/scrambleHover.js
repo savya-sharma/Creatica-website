@@ -19,7 +19,7 @@ function prefersReducedMotion() {
 }
 
 // only trusts the DOM's current text as the "original" when nothing is
-// mid-scramble - guards against caching a half-randomized string if the
+// mid-scramble - guards against caching a half-randomized string if the  
 // user re-hovers before the previous cycle finished settling
 function getOriginalText(el) {
   const tween = el._scrambleTween;

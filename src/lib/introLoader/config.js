@@ -1,47 +1,55 @@
-// Every knob for the entry loader (components/IntroLoader.jsx): a dark, slowly
-// moving atmosphere in the scene's violets, and one way in at its centre. The
-// surface then folds there and tears open from it onto the page (a full-screen
-// shader). Independent of the page transition (lib/pageTransition).
+// Every knob for the first-visit intro (components/IntroLoader.jsx):
+// black screen -> square-to-circle dial counting 0-100% -> dial fades ->
+// organic shader reveal from the centre. Independent of the page
+// transition (lib/pageTransition).
 export const INTRO_CONFIG = {
   storageKey: "cc-intro-done", // sessionStorage: the intro has played this session
-  // true: every full page load (reloads, direct links) asks and plays the whole
-  // entrance. (Browsers want a click for sound on every load, too.) false:
-  // later loads this session only get a quick opening, silent until asked.
+  // true: every full page load (reloads, direct links) plays the whole
+  // dial + reveal; false: later loads this session get only a quick reveal.
   // Internal navigation never shows the intro either way.
-  askEveryLoad: true,
+  dialEveryLoad: true,
 
-  // -- the button and the count -------------------------------------------------
-  wordsDelay: 0.15, // seconds before they appear
-  countTop: 95, // the count waits short of this until the page is ready (count.js)
-  countPace: 3800, // ms: the larger, the slower it gets there
-  countFinishMs: [350, 1000], // then on to 100, in at least / at most this long
+  // -- dial ----------------------------------------------------------------
+  minDialMs: 2200, // the count never reaches 100% faster than this
+  holdMs: 350, // pause on 100% before the dial fades
+  dialFadeMs: 500,
+  countFollow: 4, // how quickly the count eases toward the real progress
+  pauseAt: 64, // the count holds on this number for a beat (0 = no pause)
+  pauseMs: 600, // how long it holds there
 
   // -- readiness (each signal resolves on its own deadline if it stalls) ---
   signalTimeoutMs: 6000,
-  maxLoadMs: 12000, // the way in is never kept waiting past this, no matter what
+  maxIntroMs: 12000, // the intro finishes by this time no matter what
 
-  // -- the shader (lib/introLoader/shader.js) --------------------------------
-  // the atmosphere: its heart and far edges (keep = .intro's CSS background), and
-  // the tint of its slow energy field
-  color: "#1b0f2c",
-  deepColor: "#07040d",
-  mistColor: "#7a4cc2",
-  lightColor: "#b795f5", // the light at the edge, the glow behind the button, the folds' shade
-  hotColor: "#fffdff", // its white heart
-  flowSpeed: 0.05,
-  emergeDuration: 1.4, // (a festival's own scene: seconds, plain colour -> its picture)
+  // -- shader: fluid marble flow field (lib/introLoader/shader.js) ----------
+  // flows behind the dial for the whole countdown, then dissolves centre-out
+  // into the hero along its own field
+  color: "#586a6b", // the overlay colour it fades in from (keep = .intro's CSS background)
+  darkColor: "#586a6b", // the dark regions
+  silverColor: "#99a395", // the light bands and their striations
+  accentColor: "#af2ad4", // muted amber seams
+  darkness: 0.6, // how much of the screen stays dark (0..1, higher = darker)
+  contrast: 0.7, // sharpness of the dark/silver boundaries (0..1)
+  flowScale: 0.9, // main flow-field scale (higher = smaller forms)
+  warp: 1.0, // domain-warp intensity: folds and pinches
+  striationDensity: 220, // fine striations across the field (higher = finer, denser)
+  striationWidth: 0.3, // striation thickness, as a share of their spacing (0..1)
+  striationContrast: 0.38, // how strongly the striations show (0..1)
+  flowSpeed: 0.06, // overall flow speed (0 = still)
+  deform: 1.0, // large-scale deformation
+  detail: 0.5, // fine-detail intensity: variation in line spacing and brightness
+  accentIntensity: 0.8, // amber seam strength (0 = none)
+  accentCoverage: 0.22, // share of the dark/silver boundaries that get a seam (0..1)
+  accentWidth: 0.014, // amber seam width, in field units
+  grain: 0.06, // grain intensity
+  grainScale: 1.0, // grain size, in CSS pixels
+  seed: 1, // a different marble
+  emergeDuration: 0.8, // seconds, base colour -> contours as the loader appears
+  revealDuration: 1.9, // seconds, the dissolve into the hero (first visit)
+  quickRevealDuration: 0.9, // the dissolve on later loads, if dialEveryLoad is off
+  revealEase: "power2.inOut",
+  revealSoftness: 0.035, // dissolve edge softness, in field units
 
-  // -- the opening -----------------------------------------------------------
-  gatherDuration: 0.35, // seconds: the surface round the tear starts to fold
-  revealDuration: 2.4, // seconds, from the click: from the centre out past the corners
-  quickRevealDuration: 1.1,
-  // under way at once, an even pace, and a soft landing for the scene behind
-  revealEase: (t) => 0.55 * t + 0.45 * Math.sin((t * Math.PI) / 2),
-  roughness: 0.55, // how far the tear strays from a circle
-  folds: 0.075, // how deep the surface folds
-  borderWidth: 0.055, // of the edge's white heart
-  borderGlow: 0.26, // how far its light reaches
-
-  // reduced motion: no shader, no scaling - a short fade
+  // reduced motion: no dial, no shader - a short fade once ready
   reducedFadeMs: 400,
 };

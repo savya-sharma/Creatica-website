@@ -9,7 +9,6 @@ import { SplitText } from "gsap/SplitText";
 import FooterInfoGrid from "./FooterInfoGrid";
 import RollingText from "./RollingText";
 import CornerDownRightIcon from "./icons/CornerDownRightIcon";
-import ContactScene from "./ContactScene";
 import {
   PROJECT_TYPE_OPTIONS,
   BUDGET_OPTIONS,
@@ -245,9 +244,7 @@ export default function Contact() {
   return (
     <div className="contact-page" ref={pageRef}>
       <div className="contact-left">
-        {/* only where the 3D scene can't be shown (ContactScene.jsx); lazy, so it isn't fetched otherwise */}
-        <img src="/images/CTA-IMG.webp" alt="Creatica Crown" loading="lazy" />
-        <ContactScene />
+        <img src="/images/CTA-IMG.webp" alt="Creatica Crown" />
       </div>
 
       <div className="contact-right">

@@ -12,44 +12,13 @@
   width: 50%;
   height: 100vh;
   overflow: hidden;
-  /* the 3D scene's own light while it loads (its sky, the low sun, the
-     meadow): it fades in from this, never from another picture */
-  background:
-    radial-gradient(70% 40% at 62% 38%, rgba(255, 228, 214, 0.6) 0%, rgba(255, 228, 214, 0) 70%),
-    linear-gradient(180deg, #8f7fc0 0%, #c3a6d4 34%, #b69bd0 44%, #7461b0 58%, #4f3f8e 100%);
 }
 
-/* the image stands in only where the scene can't (no WebGL2, or it failed:
-   ContactScene.jsx marks .contact-left.is-fallback) */
 .contact-left img {
-  display: none;
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-
-.contact-left.is-fallback img {
-  display: block;
-}
-
-/* the home page's 3D world from another viewpoint (ContactScene.jsx); it
-   fades in only once its first frame is drawn, over the backdrop above */
-.contact-scene {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.8s ease;
-}
-
-.contact-scene.is-ready {
-  opacity: 1;
-}
-
-.contact-scene canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
 }
 
 .contact-right {
@@ -290,7 +259,7 @@
 @media (max-width: 1000px) {
   .contact-left {
     /* relative rather than static: same layout, but it still anchors the
-       absolutely-positioned .contact-scene canvas */
+       image's box */
     position: relative;
     width: 100%;
     height: 45svh;

@@ -1,4 +1,4 @@
-import Hero from "@/components/Hero";
+import NotesHero from "@/components/NotesHero";
 import Manifesto from "@/components/Manifesto";
 import Brands from "@/components/Brands";
 import PackagingWave from "@/components/PackagingWave";
@@ -10,12 +10,13 @@ import Testimonial from "@/components/Testimonial";
 export default function Home() {
   return (
     <>
-      {/* The intro's flash (Hero.jsx) opens straight onto Services; then the
-          brands on their monitor, the packaging, an enquiry, and the footer. */}
+      {/* The hero (its notes and headline), Services, then the brands on
+          their monitor, the packaging, an enquiry, and the footer. The
+          sections share the site's one mouse fluid (SiteFluid, layout.js);
+          the hero's own canvas still warps its headline and notes. */}
       <div className="home-fluid-zone">
-        <Hero>
-          <Services />
-        </Hero>
+        <NotesHero fluidInk={false} />
+        <Services />
         <Manifesto />
         <PackagingWave />
         <ProjectEnquiry />

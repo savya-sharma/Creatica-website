@@ -252,6 +252,63 @@
   transform: translateX(-2px);
 }
 
+/* two small round arrows, one above the other, bottom left (one work back,
+   or on): on small screens only, where scrolling the tunnel is a swipe */
+.work-tunnel__steps {
+  position: absolute;
+  left: calc(1.25rem + env(safe-area-inset-left, 0px));
+  bottom: 0;
+  display: none;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+@media (max-width: 699px) {
+  .work-tunnel__steps {
+    display: flex;
+  }
+}
+
+.work-tunnel__arrow {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  padding: 0;
+  border: 1px solid rgba(88, 106, 107, 0.38);
+  border-radius: 50%;
+  background: rgba(236, 236, 232, 0.55);
+  -webkit-backdrop-filter: blur(12px) saturate(1.1);
+  backdrop-filter: blur(12px) saturate(1.1);
+  box-shadow:
+    0 14px 34px -22px rgba(7, 47, 51, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  color: var(--color-text);
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    background-color 0.3s ease,
+    transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.work-tunnel__arrow svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.work-tunnel__arrow:hover {
+  background: rgba(236, 236, 232, 0.85);
+}
+
+.work-tunnel__arrow:active {
+  transform: scale(0.94);
+}
+
+.work-tunnel__arrow:focus-visible {
+  outline: 2px solid rgba(7, 47, 51, 0.5);
+  outline-offset: 2px;
+}
+
 /* a glass capsule like the nav's: two equal options and a sliding ink pill */
 .work-tunnel-filter {
   --pad: 0.3rem;
@@ -318,6 +375,11 @@
 }
 
 @media (max-width: 640px) {
+  .work-tunnel__arrow {
+    width: 2.3rem;
+    height: 2.3rem;
+  }
+
   .work-tunnel__ui {
     bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
     gap: 0.75rem;
