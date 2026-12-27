@@ -177,7 +177,7 @@ export default function PackagingWave() {
       <div className="packaging-stage">
         <div className="packaging-track">
           <header className="packaging-intro">
-            <p className="packaging-label" data-fade>
+            <p className="section-mark packaging-label no-select" data-fade>
               Selected packaging
             </p>
             <h2 className="packaging-title no-select" id="packaging-title">

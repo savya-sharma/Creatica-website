@@ -16,7 +16,7 @@ gsap.registerPlugin(ScrollTrigger, SplitText);
 
 
 // What the studio does: the first thing after the intro, uncovered in place as
-// its flash clears (Hero.jsx). A large statement at the top left, the services
+// its flash clears. A short statement at the top left, the services
 // as a quiet numbered list low on the right, coming up out of the page as it
 // scrolls; each opens to its own details, and a way on to the enquiry below.
 export default function Services() {
@@ -92,13 +92,12 @@ export default function Services() {
   return (
     <div className="services" ref={sectionRef}>
       <header className="services-intro">
-        <p className="services-label no-select" data-fade>
+        <p className="section-mark services-label no-select" data-fade>
           Services
         </p>
         <h2 className="services-statement">
           <CornerDownRightIcon className="services-statement-arrow" />
-          Where strategy, design and technology meet. We offer an integrated spectrum of creative and digital
-          solutions designed to build, elevate, and transform brands.
+          Strategy, design and technology, crafted to help brands grow.
         </h2>
         <div data-fade>
           <Link className="services-about btn-glass no-select" href="/about">
@@ -160,6 +159,109 @@ export default function Services() {
           );
         })}
       </ol>
+      <ServiceSpark sectionRef={sectionRef} />
     </div>
+  );
+}
+
+
+// A click spark, now beside one service's number, now another's, at random:
+// the list answers to a click. Only while the list is on screen; not at all
+// with reduced motion.
+const SPARK = {
+  rays: 8,
+  every: [1.4, 2.6], // s between sparks (random within)
+  duration: 0.6, // s, one spark
+  inner: 4, // px from its centre, where the rays start ...
+  reach: 15, // ... and how far out they fly
+  length: 7, // px, a ray at its longest
+};
+
+function ServiceSpark({ sectionRef }) {
+  const sparkRef = useRef(null);
+
+  useEffect(() => {
+    const section = sectionRef.current;
+    const spark = sparkRef.current;
+    const list = section?.querySelector(".services-list");
+    if (!section || !spark || !list) return undefined;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+
+    const rays = [...spark.querySelectorAll("line")];
+    const angles = rays.map((_, i) => (i / rays.length) * Math.PI * 2 - Math.PI / 2);
+    let last = -1;
+    let next = null;
+    let burst = null;
+
+    // the rays at t (0..1): flying out from the centre, longest midway
+    const draw = (t) => {
+      const head = SPARK.inner + SPARK.reach * t;
+      const length = SPARK.length * Math.sin(Math.PI * Math.min(1, t * 1.15));
+      rays.forEach((ray, i) => {
+        const c = Math.cos(angles[i]);
+        const s = Math.sin(angles[i]);
+        const tail = Math.max(SPARK.inner, head - length);
+        ray.setAttribute("x1", (c * tail).toFixed(2));
+        ray.setAttribute("y1", (s * tail).toFixed(2));
+        ray.setAttribute("x2", (c * head).toFixed(2));
+        ray.setAttribute("y2", (s * head).toFixed(2));
+      });
+    };
+
+    const fire = () => {
+      next = null;
+      const numbers = [...list.querySelectorAll(".service-number")];
+      if (!numbers.length) return;
+      let index = Math.floor(Math.random() * numbers.length);
+      if (index === last && numbers.length > 1) index = (index + 1 + Math.floor(Math.random() * (numbers.length - 1))) % numbers.length;
+      last = index;
+      // just after the number, level with its middle
+      const n = numbers[index].getBoundingClientRect();
+      const box = section.getBoundingClientRect();
+      gsap.set(spark, { x: n.right - box.left + 14, y: n.top - box.top + n.height / 2, rotation: gsap.utils.random(-20, 20) });
+      const state = { t: 0 };
+      draw(0);
+      burst = gsap
+        .timeline({ onComplete: schedule })
+        .set(spark, { autoAlpha: 1 })
+        .to(state, { t: 1, duration: SPARK.duration, ease: "power2.out", onUpdate: () => draw(state.t) }, 0)
+        .to(spark, { autoAlpha: 0, duration: SPARK.duration * 0.4, ease: "power1.in" }, SPARK.duration * 0.6);
+    };
+    const schedule = () => {
+      burst = null;
+      next = gsap.delayedCall(gsap.utils.random(SPARK.every[0], SPARK.every[1]), fire);
+    };
+    const stop = () => {
+      next?.kill();
+      burst?.kill();
+      next = burst = null;
+      gsap.set(spark, { autoAlpha: 0 });
+    };
+
+    const visibility = ScrollTrigger.create({
+      trigger: list,
+      start: "top 90%",
+      end: "bottom 10%",
+      onToggle: (self) => {
+        if (self.isActive) {
+          if (!next && !burst) next = gsap.delayedCall(0.6, fire);
+        } else {
+          stop();
+        }
+      },
+    });
+
+    return () => {
+      stop();
+      visibility.kill();
+    };
+  }, [sectionRef]);
+
+  return (
+    <svg className="service-spark" ref={sparkRef} viewBox="-20 -20 40 40" aria-hidden="true" focusable="false">
+      {Array.from({ length: SPARK.rays }, (_, i) => (
+        <line key={i} />
+      ))}
+    </svg>
   );
 }

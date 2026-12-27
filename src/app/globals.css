@@ -301,7 +301,13 @@ nav a {
    effect (Navbar/Footer links) - the resolved characters are left
    unstyled so their original color/typography is untouched */
 .scramble-char {
-  color: #8b5cf6;
+  color: var(--color-text);
+}
+
+/* over the dark footer and the dark menu: the light sage, to stay legible */
+.site-footer .scramble-char,
+.nav-dark .scramble-char {
+  color: var(--color-button);
 }
 
 /* GSAP rewrites this span's innerHTML on every animation frame. Without
@@ -568,12 +574,12 @@ section {
 
 /* ---- services (components/Services.jsx) --------------------------------
    The first page after the intro: the flash clears onto it, on
-   the site's light surface, the journey's violet left in its accents. A large statement at the
+   the site's light surface, in the Creatica green. A short statement at the
    top left; the services as a numbered list low on the right, titles set
    against the far edge, each opening to its details. */
 .services {
-  --services-ink: #2a1446;
-  --services-violet: #8a3ffc;
+  --services-ink: var(--color-text);
+  --services-accent: var(--color-text); /* the label, an open or hovered service */
 
   position: relative;
   display: flex;
@@ -593,19 +599,38 @@ section {
   max-width: 62rem;
 }
 
+/* a section's mark: its name in a small Creatica-green pill (Services,
+   the brands, the packaging, the enquiry, Contact) */
+.section-mark {
+  display: block;
+  width: fit-content;
+  margin: 0;
+  padding: 0.42rem 0.75rem;
+  border-radius: 999px;
+  font-family: "Apply", serif;
+  font-size: 0.85rem;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  color: #fff;
+  background: var(--color-text);
+}
+
 .services-label {
   position: absolute;
   top: 0.1rem;
   left: 0;
   z-index: 1;
-  padding: 0.42rem 0.75rem;
-  border-radius: 999px;
-  font-family: "Apply", serif;
-  font-size: 0.85rem;
-  line-height: 1.2;
-  text-transform: uppercase;
-  color: #fff;
-  background: var(--services-violet);
+}
+
+/* the brands' mark: top left of their section, on the same line as the
+   other sections' marks */
+.manifesto-mark {
+  position: absolute;
+  top: 3rem;
+  left: clamp(1.25rem, 3.4vw, 4rem);
+  z-index: 2;
 }
 
 .services-statement {
@@ -688,19 +713,52 @@ section {
 
 .service[data-open] .service-title,
 .service[data-open] .service-number {
-  color: var(--services-violet);
+  color: var(--services-accent);
 }
 
 .service-details {
   display: grid;
   grid-template-rows: 0fr;
-  opacity: 0;
-  transition: grid-template-rows 0.6s cubic-bezier(0.3, 0.7, 0.1, 1), opacity 0.4s ease;
+  transition:
+    grid-template-rows 0.45s cubic-bezier(0.5, 0, 0.3, 1),
+    opacity 0.4s ease;
 }
 
 .service[data-open] .service-details {
   grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 0.75s cubic-bezier(0.65, 0, 0.25, 1),
+    opacity 0.4s ease;
+}
+
+/* opening, its parts rise into place one after another; closing, they go
+   together, at once */
+.service-details-inner > * {
+  opacity: 0;
+  transform: translateY(0.75rem);
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease;
+}
+
+.service[data-open] .service-details-inner > * {
   opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.55s ease,
+    transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.service[data-open] .service-details-inner > :nth-child(1) {
+  transition-delay: 0.12s;
+}
+
+.service[data-open] .service-details-inner > :nth-child(2) {
+  transition-delay: 0.22s;
+}
+
+.service[data-open] .service-details-inner > :nth-child(3) {
+  transition-delay: 0.32s;
 }
 
 .service-details-inner {
@@ -733,7 +791,7 @@ section {
 
 .service-capabilities li {
   padding: 0.3rem 0.8rem;
-  border: 1px solid rgba(138, 63, 252, 0.28);
+  border: 1px solid rgba(7, 47, 51, 0.28);
   border-radius: 999px;
   font-size: 0.9rem;
 }
@@ -781,14 +839,48 @@ section {
 
 @media (hover: hover) and (pointer: fine) {
   .service-toggle:hover .service-title {
-    color: var(--services-violet);
+    color: var(--services-accent);
     transform: translateX(-0.6rem);
   }
 
   .service-toggle:hover .service-number {
-    color: var(--services-violet);
+    color: var(--services-accent);
     transform: translateX(0.6rem);
   }
+
+  /* the one pointed at stands out: the others step back */
+  .services-list:has(.service-toggle:hover) .service:not(:has(.service-toggle:hover)) > * {
+    opacity: 0.32;
+  }
+}
+
+/* (the others stepping back on hover: on the heading, and in the details'
+   own transitions below - one rule for both would replace those) */
+.service-heading {
+  transition: opacity 0.4s ease;
+}
+
+/* the click spark beside a service's number (Services.jsx ServiceSpark): its
+   centre is the element's origin, placed by the script */
+.service-spark {
+  position: absolute;
+  top: -20px;
+  left: -20px;
+  z-index: 2;
+  width: 40px;
+  height: 40px;
+  overflow: visible;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  stroke: var(--services-accent);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.services-list {
+  position: relative;
+  z-index: 1;
 }
 
 @media (max-width: 1000px) {
@@ -833,7 +925,9 @@ section {
 @media (prefers-reduced-motion: reduce) {
   .service-title,
   .service-number,
-  .service-details {
+  .service-details,
+  .service-details-inner > *,
+  .service-heading {
     transition: none;
   }
 }
@@ -1609,6 +1703,13 @@ body:has(> .intro) .site-fluid {
   .manifesto-brands {
     position: static;
     padding: 0.75rem 1.5rem 0;
+  }
+
+  /* first in the column, at its left */
+  .manifesto-mark {
+    position: static;
+    align-self: flex-start;
+    margin: 0 0 0.75rem 1.25rem;
   }
 
   .manifesto-statement {

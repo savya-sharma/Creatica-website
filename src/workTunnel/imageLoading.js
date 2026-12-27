@@ -25,9 +25,9 @@ export function tunnelLowPower() {
   return cores <= 4 || memory <= 4;
 }
 
-/** The longest side (px) of a project's texture on this profile. */
+/** The longest side (px) of a project's texture on this profile (never under 512: smaller looks blurred). */
 export function textureSizeFor(profile, lowPower) {
-  return profile.texture * (lowPower ? 0.67 : 1);
+  return Math.max(512, Math.round(profile.texture * (lowPower ? 0.67 : 1)));
 }
 
 /** The image file to load for a project: the smallest copy that fills its texture. */

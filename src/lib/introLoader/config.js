@@ -27,7 +27,7 @@ export const INTRO_CONFIG = {
   color: "#586a6b", // the overlay colour it fades in from (keep = .intro's CSS background)
   darkColor: "#586a6b", // the dark regions
   silverColor: "#99a395", // the light bands and their striations
-  accentColor: "#af2ad4", // muted amber seams
+  accentColor: "#072f33", // the seams: the Creatica green
   darkness: 0.6, // how much of the screen stays dark (0..1, higher = darker)
   contrast: 0.7, // sharpness of the dark/silver boundaries (0..1)
   flowScale: 0.9, // main flow-field scale (higher = smaller forms)

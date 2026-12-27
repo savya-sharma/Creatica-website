@@ -62,6 +62,8 @@ import {
 const color = (hex) => new THREE.Color(hex).convertLinearToSRGB();
 const MIN_RATIO = 0.75;
 const RATIO_STEP = 0.85;
+// an open project's resolution (applyRatio)
+const FOCUS_RATIO = () => Math.min(window.devicePixelRatio || 1, 2);
 
 export class TunnelGallery {
   constructor(stage, { onMove, onSelect, hoverEl = null, debug = false } = {}) {
@@ -457,9 +459,20 @@ export class TunnelGallery {
     this.camera.far = this.view + TUNNEL.segmentLength;
     this.camera.updateProjectionMatrix();
 
-    const limit = profile.maxRatio * (this.lowPower ? 0.8 : 1);
+    this.applyRatio();
+  }
+
+  // The resolution to render at: the profile's, lowered on a slow device -
+  // but an open project, once the camera has come to it, is drawn as sharp
+  // as the screen allows (up to 2x): the view is still, so it costs little.
+  applyRatio() {
+    const w = Math.max(1, this.stage.clientWidth);
+    const h = Math.max(1, this.stage.clientHeight);
+    const limit = this.profile.maxRatio * (this.lowPower ? 0.8 : 1);
     this.ratio = Math.max(MIN_RATIO, cappedPixelRatio(limit, w, h) * this.ratioScale);
-    this.renderer.setPixelRatio(this.ratio);
+    const held = this.focus && !this.focusTween && !this.focus.leaving;
+    const ratio = held ? Math.max(this.ratio, FOCUS_RATIO()) : this.ratio;
+    this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     this.dirty = true;
   }
@@ -701,7 +714,8 @@ export class TunnelGallery {
       this.uniforms.uTime.value = this.time;
       this.place();
       this.render();
-      this.watchFrames(deltaMs);
+      // (not over an open project: drawn finer on purpose, and still)
+      if (!this.focus) this.watchFrames(deltaMs);
     }
     this.updateHover();
   }
@@ -883,7 +897,7 @@ export class TunnelGallery {
     const cap = this.profile.sharp;
     if (!cap || entry.sharp) return;
     const crop = item.crop || { w: 1, h: 1 };
-    const ratio = this.renderer.getPixelRatio();
+    const ratio = Math.max(this.ratio, FOCUS_RATIO()); // as the open view is drawn
     const longest = Math.min(cap, Math.ceil(Math.max(window.innerWidth, window.innerHeight * 0.7) * ratio));
     if (longest <= textureSizeFor(this.profile, this.lowPower) * 1.2) return;
     const url = projectImageFor(item.src, Math.ceil(longest / Math.min(crop.w, crop.h)));
@@ -1084,7 +1098,7 @@ export class TunnelGallery {
       onUpdate: () => (this.dirty = true),
       onComplete: () => {
         this.focusTween = null;
-        this.dirty = true;
+        this.applyRatio(); // arrived: sharpen the view
       },
     });
     this.dirty = true;
@@ -1097,6 +1111,7 @@ export class TunnelGallery {
     if (!focus || focus.leaving) return;
     focus.leaving = true;
     this.focusTween?.kill();
+    this.applyRatio(); // back to the walk's resolution
     this.onSelect?.(null);
     const done = () => {
       this.unsharpen(this.textures.get(focus.placement.item.id));

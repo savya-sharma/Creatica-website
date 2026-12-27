@@ -499,10 +499,9 @@
      are all defined off this one variable instead of separately fixed
      values, so every one of them scales together, continuously, at any
      viewport width - not just at whatever handful of breakpoints got
-     explicitly tested. Caps out at 4rem, matching the original fixed
-     desktop size exactly, and never gets small enough for a single long
+     explicitly tested. Caps out at 5.75rem on wide screens, and never gets small enough for a single long
      word (e.g. "INTERFACES") to force the row wider than the viewport */
-  --hero-heading-size: clamp(1.75rem, 1rem + 5vw, 4rem);
+  --hero-heading-size: clamp(1.75rem, 1rem + 5.6vw, 5.75rem);
 
   position: absolute;
   bottom: 5rem;
@@ -519,21 +518,28 @@
 }
 
 .hero-lead {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  /* pulls the group up so "where"'s bottom lines up with the bottom of the
-     heading's first line ("AMBITIOUS"). "where" is the same size as the
-     heading, so the pull needed is just what sits above it in this group -
-     the eyebrow (4 lines x 1.4 x 0.65rem) plus the gap - and no longer
-     depends on the heading's fluid size at all */
-  margin-top: -4.14rem;
+  /* "where" (the same size as the heading) lines up with the heading's
+     first line: the eyebrow above it is out of the flow (below) */
+  margin-top: 0;
+}
+
+/* (the eyebrow sits just above "where", out of the row's flow, so "where"
+   lines up with the heading's first line whatever the eyebrow's height) */
+.hero-lead .hero-eyebrow {
+  position: absolute;
+  bottom: calc(100% + 0.6rem);
+  left: 0;
 }
 
 .hero-eyebrow {
-  max-width: 12rem;
+  width: max-content;
+  max-width: 17rem;
   font-family: "PP Neue", sans-serif;
-  font-size: 0.65rem;
+  font-size: 0.82rem;
   font-weight: 500;
   line-height: 1.4;
   letter-spacing: 0.02em;
@@ -592,10 +598,12 @@
        landscape phones specifically - width alone can't tell a tall
        568px-high portrait phone apart from a 375px-high landscape one,
        but they need very different amounts of room */
-    --hero-heading-size: clamp(1.75rem, 1rem + 9vw, min(2.4rem, 6.5svh));
+    /* (by the width: "WORTH REMEMBERING." stays one line on a narrow phone) */
+    --hero-heading-size: clamp(1.75rem, 10.6vw, min(2.6rem, 7svh));
     flex-direction: column;
     align-items: flex-start;
-    bottom: 2rem;
+    /* clear of the WhatsApp button where the screen is tall enough */
+    bottom: clamp(2rem, 100svh - 44rem, 5.25rem);
     left: 1.25rem;
     right: 1.25rem;
     gap: 0.6rem;
@@ -603,10 +611,13 @@
   }
 
   .hero-lead {
-    /* the baseline-matching offset only makes sense when "where" sits
-       beside the heading's first line - stacked, it would just shove the
-       lead group up over the eyebrow text instead */
     margin-top: 0;
+  }
+
+  /* stacked: the eyebrow back in the column, above "where" */
+  .hero-lead .hero-eyebrow {
+    position: static;
+    font-size: 0.75rem;
   }
 
   .hero-heading-row {

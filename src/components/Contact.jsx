@@ -249,6 +249,7 @@ export default function Contact() {
 
       <div className="contact-right">
         <div className="contact-right-inner">
+          <p className="section-mark contact-mark no-select">Contact</p>
           <h2 className="contact-heading no-select">
             <em>Let&apos;s</em> Build
             <br />

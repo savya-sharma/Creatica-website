@@ -97,7 +97,7 @@ export const PROFILES = {
     maxRatio: 1.75,
     roll: 0,
     lane: 0.12,
-    texture: 512,
+    texture: 640, // (a 512 one looked soft on a phone's sharp screen)
     // an open project, on a phone: framed by a narrower view than the
     // walk's 92 degrees (whose width made the work small, under half the
     // screen), as wide as the screen allows, the neighbours let go of
@@ -109,7 +109,7 @@ export const PROFILES = {
     label: { width: 0.74, height: 0.12, gap: 0.04 },
     nameCanvas: 1536,
     // and its image sharpened while it is open: a copy as fine as it is
-    // drawn on screen, up to this longest side (px), the walk's 512 back on Exit
+    // drawn on screen, up to this longest side (px), the walk's own back on Exit
     sharp: 1280,
   },
 };

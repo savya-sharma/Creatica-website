@@ -196,7 +196,7 @@
 }
 
 .nav-menu-trigger[aria-expanded="true"] ~ .nav-menu-glass {
-  background-color: rgba(250, 244, 255, 0.5);
+  background-color: rgba(246, 247, 243, 0.5);
 }
 
 .nav-dark .nav-menu-trigger[aria-expanded="true"] ~ .nav-menu-glass {

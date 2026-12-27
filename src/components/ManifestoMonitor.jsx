@@ -650,6 +650,7 @@ export default function ManifestoMonitor() {
   // absolutely positioned via CSS); on mobile it flows directly beneath.
   return (
     <>
+      <p className="section-mark manifesto-mark no-select">Our clients</p>
       <div className="manifesto-monitor" ref={containerRef} />
       <div className="manifesto-brands">
         <h2 className="manifesto-statement no-select" ref={statementRef}>

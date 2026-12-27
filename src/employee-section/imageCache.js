@@ -111,8 +111,12 @@ async function decodeFramed(employee, framing, delay) {
   // same headroom as the rest, made from its own top edge mirrored and
   // softened - for busy backgrounds, where a flat fill would read as a band.
   const extend = !fill && !!employee.extendTop;
-  // `headSize` (data.js) overrides the shared head size for one portrait
-  const own = employee.headSize ? { ...framing, headSize: employee.headSize } : framing;
+  // `headSize` / `minCropPx` (data.js) override the shared ones for one portrait
+  const own = {
+    ...framing,
+    ...(employee.headSize && { headSize: employee.headSize }),
+    ...(employee.minCropPx && { minCropPx: employee.minCropPx }),
+  };
   const rect = framePortrait(w, h, employee.focus, own, !!fill || extend);
 
   const scale = Math.min(1, framing.maxHeight / rect.height);
@@ -162,6 +166,7 @@ function framingKey(employee, framing) {
     f ? `${f.top},${f.chin},${f.x}` : "-",
     employee.extendTop ? "extend" : "",
     employee.headSize ?? "",
+    employee.minCropPx ?? "",
     framing.planeAspect,
     framing.headTop,
     framing.headSize,

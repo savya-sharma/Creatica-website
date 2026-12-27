@@ -33,13 +33,10 @@
   width: min(100%, 62rem);
 }
 
+/* .packaging-label: the section's mark (.section-mark, globals.css) - its
+   white ink, not .packaging p's */
 .packaging .packaging-label {
-  font-family: "Apply", serif;
-  font-size: 0.85rem;
-  font-weight: 400;
-  line-height: 1.2;
-  letter-spacing: 0;
-  text-transform: uppercase;
+  color: #fff;
 }
 
 .packaging-title {

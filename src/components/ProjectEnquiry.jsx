@@ -215,6 +215,9 @@ export default function ProjectEnquiry() {
     <section className="enquiry" id={ENQUIRY_ID} ref={sectionRef} aria-labelledby="enquiry-title">
       <form className="enquiry-form" ref={formRef} onSubmit={submit} noValidate aria-busy={sending || undefined}>
         <div className="enquiry-side enquiry-side--services">
+          <p className="section-mark enquiry-section-mark no-select" data-rise>
+            Enquiry
+          </p>
           <h2 className="enquiry-title no-select" id="enquiry-title">
             <span className="enquiry-line">
               <span>What shall</span>

@@ -38,6 +38,13 @@
   padding-right: clamp(2rem, 4vw, 5rem);
 }
 
+/* the section's mark (.section-mark, globals.css), close over the title,
+   not the column's whole gap away */
+.enquiry .enquiry-section-mark {
+  margin-bottom: calc(1.25rem - clamp(2.5rem, 8svh, 5rem));
+  color: #fff; /* not .enquiry p's inherited ink */
+}
+
 .enquiry-title {
   margin: 0;
   font-weight: 400;
